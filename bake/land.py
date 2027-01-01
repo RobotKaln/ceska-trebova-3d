@@ -13,7 +13,7 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage
 from scipy.spatial import cKDTree
-from frame import E, N, O, SQUARES, TILE, X0, X1, Y0, Y1, tiles
+from frame import E, N, O, SQUARES, TILE, X0, X1, Y0, Y1, houses, tiles
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); OUT, RAW = f"{ROOT}/web/public/town", f"{ROOT}/cache/around"
 sys.path.insert(0, f"{ROOT}/map"); from tif import read_tif  # noqa: E402
 os.makedirs(f"{OUT}/ground", exist_ok=True); os.makedirs(RAW, exist_ok=True)
@@ -25,7 +25,7 @@ def pack(name, a):
 
 def get(name, url):
     p = f"{RAW}/{name}"
-    if not os.path.exists(p): subprocess.run(["curl", "-s", "-f", "-m", "110", "--retry", "2", "-A", "ceska-trebova-3d/1.0", "-o", p + ".part", url], check=True); os.replace(p + ".part", p)
+    if not os.path.exists(p): subprocess.run(["curl", "-s", "-f", "-m", "110", "--retry", "2", "-o", p + ".part", url], check=True); os.replace(p + ".part", p)
     return p
 
 WIDE, SIDE = 8, 768                                             # a picture from afar: squares and pixels on a side
@@ -71,13 +71,20 @@ def country(z, z0):
             whole.paste(Image.open(get(f"photo_{a}{b}.jpg", f"https://ags.cuzk.cz/arcgis1/rest/services/ORTOFOTO/MapServer/export?bbox={q}&bboxSR=5514&imageSR=5514&size={pw},{ph}&format=jpg&f=image")), (x0, y1))
     p0 = O - FAR * E + FAR * N; im = whole.transform(im.size, Image.AFFINE, (E[0], -N[0], (p0[0] - lo[0]) / px, -E[1], N[1], (hi[1] - p0[1]) / px), Image.BICUBIC); im.save(f"{OUT}/around.webp", quality=66, method=5)
 
+def outline(r, p):
+    """metres from a place to the outline of a house"""
+    v = np.roll(r, -1, 0) - r; t = np.clip(((p - r) * v).sum(1) / np.maximum((v * v).sum(1), 1e-9), 0, 1); return float(np.hypot(*(r + v * t[:, None] - p).T).min())
 def crowns():
     """each tree of map/trees.json with the colour of its crown: [x, y, height, radius, r, g, b]"""
-    from looks import rgb
-    L = json.load(open(f"{ROOT}/map/lean.json")); H = {h["id"]: np.mean(h["pts"], 0) for h in json.load(open(f"{ROOT}/map/town.json"))["houses"]}; ids = list(L["houses"]); mid = np.array([H[i] for i in ids]); pic = np.array([L["houses"][i] for i in ids]); places = np.array(L["places"]); out = []
+    from looks import rgb, within
+    L = json.load(open(f"{ROOT}/map/lean.json")); town = houses(); H = {h["id"]: np.mean(h["pts"], 0) for h in town}; ids = [i for i in L["houses"] if i in H]; mid = np.array([H[i] for i in ids]); pic = np.array([L["houses"][i] for i in ids]); places = np.array(L["places"]); out = []
     spot = np.random.default_rng(1).uniform(-1, 1, (60, 2)); spot = spot[np.hypot(*spot.T) < 1]
     trees = sorted((t for t in json.load(open(f"{ROOT}/map/trees.json")) if (t[0] // TILE, t[1] // TILE) in SQUARES), key=lambda t: (t[0] // TILE, t[1] // TILE)); near = cKDTree(mid).query(np.array([t[:2] for t in trees], float))[1]
+    # no tree grows through a house which the map of the trees did not know yet; where one was finished after the photo they had to make room
+    late = [(np.array(h["pts"], float), 3.0 if "new" in h else 1.0) for h in town if "new" in h or h["id"][0] == "b"]
+    def built(p): return any(within(r, p[None])[0] or outline(r, p) < room for r, room in late if (r.min(0) - 4 < p).all() and (r.max(0) + 4 > p).all())
     for (x, y, h, r), q in zip(trees, near):
+        if built(np.array([x, y], float)): continue
         p = np.array([x, y], float); k = (p - places[pic[q]]) / L["height"]; c = rgb(p + k * h * 0.75 + spot * min(r, 4) * 0.8); c = c[np.isfinite(c[:, 0])]
         if not len(c): continue
         v = np.median(c[c.sum(1) >= np.median(c.sum(1))], 0) ** (1 / 2.2); out.append([x, y, h, r, *(int(round(255 * q)) for q in v)])

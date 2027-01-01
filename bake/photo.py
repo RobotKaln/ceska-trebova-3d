@@ -32,7 +32,7 @@ def load(c):
     if os.path.exists(path): return 0
     if "--offline" in sys.argv: raise SystemExit(f"{path} is missing")
     q = f"?bbox={lo[0]},{lo[1]},{hi[0]},{hi[1]}&bboxSR=5514&imageSR=5514&size={w},{h}&format=jpg&f=image"
-    subprocess.run(["curl", "-s", "-f", "-m", "120", "--retry", "3", "-A", "ceska-trebova-3d/1.0", "-o", path + ".part", URL + q], check=True)
+    subprocess.run(["curl", "-s", "-f", "-m", "120", "--retry", "3", "-o", path + ".part", URL + q], check=True)
     os.replace(path + ".part", path); return 1
 
 def cut(c):

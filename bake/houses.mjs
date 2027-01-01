@@ -50,10 +50,13 @@ export function house(h, me, { ground, who, eave: eaveOf }, wallColour, roofColo
   const garage = /^garages?$|carport/.test(tag), hall = /industrial|warehouse|retail|transportation|manufacture|hangar/.test(tag) && size > 220, small = garage || size < 30
   let [level, hips, dir, eave, ridge] = h.roof ?? [1, 0, null, h.base + clamp((h.hm ?? 2.6) * 0.95, 2.1, 14), h.base + clamp(h.h ?? 2.8, 2.2, 18)]
   const top = Math.max(...ring.map(([x, y]) => Math.min(ground(x, y), h.base + 2.5)))
-  eave = Math.max(eave, h.base + (small ? 2 : 2.5), top + (small ? 1.9 : 2.2)); ridge = Math.max(ridge, eave)
-  const flat = level > 0.5 || ridge - eave < 0.6
+  // one slope over the whole house rises this way; what the surface of the photo measured on a small house holds even where it is dug into a hill
+  const rise = h.roof?.length > 5 ? [Math.cos((h.roof[5] * Math.PI) / 180), Math.sin((h.roof[5] * Math.PI) / 180)] : null, close = h.fine && (small || size < 60 || rise)
+  eave = Math.max(eave, h.base + (close ? 1 : small ? 2 : 2.5), top + (close ? 0.15 : small ? 1.9 : 2.2)); ridge = Math.max(ridge, eave)
+  const along = (p) => p[0] * rise[0] + p[1] * rise[1], far = rise && ring.map(along), low = rise && Math.min(...far), wide = rise && Math.max(...far) - low, lid1 = (p) => eave + ((ridge - eave) * (along(p) - low)) / wide
+  const flat = !rise && (level > 0.5 || ridge - eave < 0.6)
   if (flat) eave = Math.max(eave, (eave + ridge) / 2)
-  else {
+  else if (!rise) {
     // a roof much steeper than 50° is a mistake of the measurement: its eaves are higher
     const half = dir == null ? Math.sqrt(size) / 2 : spread(ring, (dir * Math.PI) / 180) / 2
     eave = Math.max(eave, Math.min(ridge - half * 1.2, eave + 6)); ridge = Math.max(ridge, eave + 0.6)
@@ -72,14 +75,14 @@ export function house(h, me, { ground, who, eave: eaveOf }, wallColour, roofColo
   const edges = ring.map((a, i) => {
     const b = ring[(i + 1) % ring.length], l = len(a, b) || 1e-6, n = [(b[1] - a[1]) / l, (a[0] - b[0]) / l]
     const beside = (k, off = 0.5) => { const p = lerp(a, b, k), w = who(p[0] + n[0] * off, p[1] + n[1] * off); return w === me ? -1 : w }
-    return { a, b, l, n, beside, hidden: [0.1, 0.35, 0.65, 0.9].every((k) => { const w = beside(k); return w >= 0 && eaveOf(w) > eave - 0.3 }) }
+    return { a, b, l, n, beside, hidden: [0.1, 0.35, 0.65, 0.9].every((k) => { const w = beside(k); return w >= 0 && eaveOf(w) > (rise ? Math.max(lid1(a), lid1(b)) : eave) - 0.3 }) }
   })
   for (const { a, b, n, hidden } of edges) {
     if (hidden) continue
-    const look = [...n, 0], ga = ground(...a), gb = ground(...b), low = Math.min(ga, gb, h.base) - 0.6, up = eave + (flat ? 0.35 : 0)
+    const look = [...n, 0], ga = ground(...a), gb = ground(...b), foot = Math.min(ga, gb, h.base) - 0.6, rim = close ? 0.1 : 0.35, ua = rise ? lid1(a) + 0.03 : eave + (flat ? rim : 0), ub = rise ? lid1(b) + 0.03 : ua
     const strip = (za, zb, ya, yb) => wall([[...a, za], [...b, zb], [...b, yb], [...a, ya]], look)
-    if (!plain && Math.min(up - ga, up - gb) > 2.8) { strip(low, low, ga + 0.9, gb + 0.9); strip(ga + 0.9, gb + 0.9, ga + 2.4, gb + 2.4); strip(ga + 2.4, gb + 2.4, up, up) } else strip(low, low, up, up)
-    if (flat && !plain) { const o = 0.12, A = [a[0] + n[0] * o, a[1] + n[1] * o], B = [b[0] + n[0] * o, b[1] + n[1] * o]; trim([[...A, up - 0.22], [...B, up - 0.22], [...B, up + 0.03], [...A, up + 0.03]], look); roof([[...A, up + 0.03], [...B, up + 0.03], [...b, up + 0.03], [...a, up + 0.03]]) }
+    if (!plain && Math.min(ua - ga, ub - gb) > 2.8) { strip(foot, foot, ga + 0.9, gb + 0.9); strip(ga + 0.9, gb + 0.9, ga + 2.4, gb + 2.4); strip(ga + 2.4, gb + 2.4, ua, ub) } else strip(foot, foot, ua, ub)
+    if ((flat || rise) && !plain) { const o = 0.12, A = [a[0] + n[0] * o, a[1] + n[1] * o], B = [b[0] + n[0] * o, b[1] + n[1] * o]; trim([[...A, ua - 0.22], [...B, ub - 0.22], [...B, ub + 0.03], [...A, ua + 0.03]], look); roof([[...A, ua + 0.03], [...B, ub + 0.03], [...b, ub + 0.03], [...a, ua + 0.03]]) }
   }
 
   // ---- windows, a sketch ----
@@ -100,6 +103,7 @@ export function house(h, me, { ground, who, eave: eaveOf }, wallColour, roofColo
 
   // ---- roof ----
   if (flat) { lid(ring, eave); return { eave, ridge: eave, flat } }
+  if (rise) { for (const t of ShapeUtils.triangulateShape(ring.map(([x, y]) => new Vector2(x, y)), [])) roof(t.map((i) => [...ring[i], lid1(ring[i])])); return { eave, ridge, flat } }
   const plan = [0.35, 0.8, 1.4].map((e) => simple(ring, e)).find((r) => r.length === 4 && Math.abs(area(r) - size) < size * 0.09 && convex(r))
   // the way the walls run, weighted by their length
   let cx = 0, cy = 0, all = 0; const turn = (e) => Math.atan2(e.n[0], -e.n[1]); for (const e of edges) { cx += e.l * Math.cos(4 * turn(e)); cy += e.l * Math.sin(4 * turn(e)); all += e.l }

@@ -14,7 +14,7 @@ from functools import lru_cache
 import numpy as np
 from PIL import Image
 from scipy import ndimage
-from frame import SQUARES, TILE
+from frame import SQUARES, TILE, houses
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PX, APART = 0.25, 420
@@ -45,10 +45,11 @@ def outline(ring, step=0.5):
 
 def main():
     path = f"{ROOT}/map/lean.json"; L = json.load(open(path)) if os.path.exists(path) else {"height": None, "places": [], "houses": {}}
-    houses = json.load(open(f"{ROOT}/map/town.json"))["houses"]; who, where, high, maps = [], [], [], []
-    for h in sorted(houses, key=lambda h: tuple(np.floor(np.mean(h["pts"], 0) / TILE))):
+    who, where, high, maps = [], [], [], []; town = houses(); known = np.array([np.mean(h["pts"], 0) for h in town if h["id"] in L["houses"]])
+    for h in sorted(town, key=lambda h: tuple(np.floor(np.mean(h["pts"], 0) / TILE))):
         ring = h["pts"]; c = np.mean(ring, 0)
-        if h["id"] in L["houses"] or tuple((c // TILE).astype(int)) not in SQUARES: continue
+        if h["id"] in L["houses"] or tuple((c // TILE).astype(int)) not in SQUARES or "new" in h: continue
+        if len(known) and np.hypot(*(known - c).T).min() < 60: continue          # among known houses: it is on the picture of the nearest one
         eave = (h["roof"][3] if h["roof"] else h["base"] + (h["hm"] or 3)) - (h["base"] + h["top"]) / 2
         p, n = outline(ring)
         if len(p) < 12 or eave < 2: continue

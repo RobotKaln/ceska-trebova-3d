@@ -12,7 +12,7 @@ import json, os
 from functools import lru_cache
 import numpy as np
 from PIL import Image
-from frame import SQUARES, TILE
+from frame import SQUARES, TILE, houses as town_houses
 from lean import outline
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -38,7 +38,7 @@ def within(ring, q):
     return inn
 
 def main():
-    path = f"{ROOT}/map/looks.json"; old = json.load(open(path)) if os.path.exists(path) else {}; houses = json.load(open(f"{ROOT}/map/town.json"))["houses"]; L = json.load(open(f"{ROOT}/map/lean.json"))
+    path = f"{ROOT}/map/looks.json"; old = json.load(open(path)) if os.path.exists(path) else {}; houses = [h for h in town_houses() if "new" not in h]; L = json.load(open(f"{ROOT}/map/lean.json"))
     F, places = L["height"], np.array(L["places"]); mid = np.array([np.mean(h["pts"], 0) for h in houses])
     known = [i for i, h in enumerate(houses) if h["id"] in L["houses"]]
     pic = [L["houses"].get(h["id"]) if h["id"] in L["houses"] else L["houses"][houses[known[int(np.hypot(*(mid[known] - mid[i]).T).argmin())]]["id"]] for i, h in enumerate(houses)]

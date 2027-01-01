@@ -10,14 +10,23 @@ import { HANDMADE } from './places.list.mjs'
 export const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), OUT = path.join(ROOT, 'web/public/town')
 const read = (f) => JSON.parse(fs.readFileSync(path.join(ROOT, f), 'utf8'))
 export const town = read('map/town.json'), trees = read('map/trees.json'), looks = read('map/looks.json'), lean = read('map/lean.json')
+// ---- the houses which stand, with what is known better than in the map: the surface of the day of the photo, the floors of the register ----
+const surface = read('map/surface.json'), register = read('map/register.json')
 // a reservoir buried under the trees of Javorka is a building only for the register
-town.houses = town.houses.filter((h) => h.id !== 'w279713459')
+town.houses = town.houses.filter((h) => h.id !== 'w279713459' && !surface[h.id]?.gone)
+for (const h of town.houses) {
+  const s = surface[h.id] ?? {}, [floors, done] = register[h.id] ?? []
+  if (floors) h.tags['building:levels'] = String(floors); if (done) h.tags.start_date = done
+  if (s.roof) { h.roof = s.roof; h.h = s.h; h.hm = s.hm; h.fine = true }
+  // finished after the photo: nobody has measured it and the photo shows what was there before
+  if (s.new) { const garage = /^garages?$/.test(h.tags.building), n = Number.parseInt(h.tags['building:levels'], 10) || 1; h.h = h.hm = garage ? 2.8 : 0.6 + 3.2 * n; h.roof = null; h.guessed = h.unseen = true; delete looks[h.id] }
+}
 
 // ---- measured, but not the house: over a small building the laser saw the crown of a tree or the eaves of a neighbour ----
 const sizeOf = (r) => Math.abs(r.reduce((s, a, i) => { const b = r[(i + 1) % r.length]; return s + a[0] * b[1] - b[0] * a[1] }, 0)) / 2
 for (const h of town.houses) {
   const garage = /^garages?$/.test(h.tags.building), most = garage ? 4.5 : 6
-  if (HANDMADE.has(h.id) || !(h.h > most) || sizeOf(h.pts) > 48 || !(looks[h.id]?.leaves || h.h > 2.2 * h.hm || (garage && h.hm <= 4) || (!h.roof && h.h > 7 && h.h > 1.3 * h.hm))) continue
+  if (HANDMADE.has(h.id) || h.fine || h.unseen || !(h.h > most) || sizeOf(h.pts) > 48 || !(looks[h.id]?.leaves || h.h > 2.2 * h.hm || (garage && h.hm <= 4) || (!h.roof && h.h > 7 && h.h > 1.3 * h.hm))) continue
   h.h = h.hm >= 2.2 && h.hm <= most - 0.5 ? h.hm : 2.8; h.hm = h.h; h.roof = null; h.guessed = true
 }
 
