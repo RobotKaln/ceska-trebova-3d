@@ -1,8 +1,10 @@
 # Česká Třebová in 3D
 
-3D models of Česká Třebová, a railway town in the Czech Republic: the old square, the streets by the station, the parks, churches and a pub, and the map data they stand on. The buildings stand on their real footprints and the ground follows the lidar survey.
+3D models of Česká Třebová, a railway town in the Czech Republic: the old square, the streets by the station, the parks and churches, and the map data they stand on. The buildings stand on their real footprints and the ground follows the lidar survey.
 
-The models were made for the browser game [Heroes of Třebová](https://heroes.kaln.cz).
+**Only real places belong here.** Dungeons, made-up pubs and other things invented for a game do not.
+
+The models started as scenery for the browser game [Heroes of Třebová](https://heroes.kaln.cz).
 
 *Česky: [níže na stránce](#česky).*
 
@@ -12,17 +14,15 @@ The models were made for the browser game [Heroes of Třebová](https://heroes.k
 
 | Folder | Content |
 |---|---|
-| `assets/<zone>/<zone>.glb` | One part of the town or one interior |
-| `assets/<zone>/world.json` | Its ground heights, walls and spots, as the game uses them |
+| `assets/<zone>/<zone>.glb` | One part of the town |
+| `assets/<zone>/world.json` | Its ground heights, walls and lamps as data |
 | `assets/hrbitov.glb`, `assets/world.json` | The same for the old cemetery |
 | `assets/worldmap.json` | Where each zone lies in the town |
-| `assets/chars/` | Figures: KayKit adventurers and skeletons, a horse, railway people |
-| `objects/` | Small things: hay wagon, lantern, benches, geese, a class 534 steam locomotive |
 | `map/` | The whole town as data: houses, streets, trees, terrain |
 | `map/fetch.py`, `map/tif.py` | The script that made the data in `map/` |
 | `previews/` | The pictures on this page |
 
-### Outdoors
+### The places
 
 | Zone | What it shows | Preview |
 |---|---|---|
@@ -44,38 +44,13 @@ Two places follow someone else's drawings:
 - **Nové náměstí** in `vila` is drawn after the town's revitalisation study from December 2024 (PČDP). It is a plan, not the present square.
 - **The prayer house** in `parnik` follows the architect's visualisations published at [kostelnatrati.cz](https://kostelnatrati.cz).
 
-### Indoors
+There are no interiors yet. They will come once they can be made from photos of the real rooms. Do you have some of your own and want to share them? Open an issue.
 
-The rooms are free versions of the real ones, made for the game.
-
-| Zone | What it shows | Preview |
-|---|---|---|
-| `kostel` | St James's Church | [<img src="previews/kostel.webp" width="320" alt="kostel">](previews/kostel.webp) |
-| `radnice` | The old town hall | [<img src="previews/radnice.webp" width="320" alt="radnice">](previews/radnice.webp) |
-| `hospoda` | A pub. `club13`, `horska` and `nadrazka` use the same model and have only their own `world.json` | [<img src="previews/hospoda.webp" width="320" alt="hospoda">](previews/hospoda.webp) |
-| `nastupiste` | A station hall with platforms | [<img src="previews/nastupiste.webp" width="320" alt="nastupiste">](previews/nastupiste.webp) |
-| `expres` | The inside of a night train | [<img src="previews/expres.webp" width="320" alt="expres">](previews/expres.webp) |
-
-### Invented for the game
-
-These places do not exist in the town.
-
-| Zone | What it shows | Preview |
-|---|---|---|
-| `krypta` | A crypt | [<img src="previews/krypta.webp" width="320" alt="krypta">](previews/krypta.webp) |
-| `hladomorna` | A dungeon | [<img src="previews/hladomorna.webp" width="320" alt="hladomorna">](previews/hladomorna.webp) |
-| `stola` | A mine | [<img src="previews/stola.webp" width="320" alt="stola">](previews/stola.webp) |
-| `hlubina` | A deep cave | [<img src="previews/hlubina.webp" width="320" alt="hlubina">](previews/hlubina.webp) |
-
-### Small objects
-
-![Small objects](previews/objects.webp)
-
-The models are simplified and made for a game. Do not use them for surveying, building or navigation.
+The models are simplified. Do not use them for surveying, building or navigation.
 
 ## What was left out
 
-The game's heroes are not here, because the licence of some of their parts does not allow passing them on as files. Two statues, Sbratření and Sen, are missing because they are still under copyright; only a plain base stands in their place. Details of private homes and the names of small firms that carry a person's name were left out too.
+Two statues, Sbratření and Sen, are missing because they are still under copyright; only a plain base stands in their place. Details of private homes and the names of small firms that carry a person's name were left out too.
 
 The Blender files and the scripts that build the models are not in this repository.
 
@@ -104,12 +79,10 @@ npx @gltf-transform/cli png plain.glb plain.glb --formats "*"
 
 | What | Licence |
 |---|---|
-| Models in `assets/` and `objects/` and pictures in `previews/`, except the figures named below | [CC BY 4.0](LICENSE), © Tomáš Kalina |
+| Models in `assets/` and pictures in `previews/` | [CC BY 4.0](LICENSE), © Tomáš Kalina |
 | Data: `map/town.json`, `map/trees.json`, `assets/world.json`, `assets/<zone>/world.json`, `assets/worldmap.json` | [ODbL 1.0](LICENSE-DATA) |
 | `map/ground.i16`, `map/ground.json` | [CC BY 4.0](LICENSE), from ČÚZK data |
 | Scripts: `map/fetch.py`, `map/tif.py` | [MIT](LICENSE-CODE) |
-| KayKit figures in `assets/chars/` | CC0, see [Adventurers](assets/chars/LICENSE-KayKit-Adventurers.txt) and [Skeletons](assets/chars/LICENSE-KayKit-Skeletons.txt) |
-| `assets/chars/Horse.glb` | MIT, © Microsoft, see [its licence](assets/chars/LICENSE-Microsoft-Rocketbox.txt) |
 
 If you use the models, please credit them like this:
 
@@ -122,8 +95,6 @@ If you change the map data and share the result, share it under the ODbL too.
 - **Map data:** © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), available under the Open Database License. Houses, streets, places and footprints come from there.
 - **Terrain and building heights:** [ČÚZK](https://www.cuzk.gov.cz/), data downloaded in 2026, digital models DMR 5G, DMP 1G and DMP OK, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changed: cut out, resampled, smoothed and moved to a local frame.
 - **Textures:** [Poly Haven](https://polyhaven.com/), CC0. Two were recoloured.
-- **Figures:** KayKit Adventurers and KayKit Skeletons by [Kay Lousberg](https://kaylousberg.com/), CC0.
-- **Horse:** [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox), MIT. Changed: recoloured and compressed.
 - **References:** photos on [Wikimedia Commons](https://commons.wikimedia.org/), the [Heritage Catalogue of the National Heritage Institute](https://pamatkovykatalog.cz/), and the architects' photos of the town museum (KIP). None of the photos is included here.
 
 The names of firms and places in the map data come from OpenStreetMap. This project is not connected with them.
@@ -134,9 +105,11 @@ Does a house look wrong? Open an issue with its address and, if you can, your ow
 
 ## Česky
 
-Tady jsou 3D modely České Třebové: Staré náměstí, okolí nádraží, Javorka, Horní město, kostel sv. Jakuba a další místa. Domy stojí na svých skutečných půdorysech a terén odpovídá výškovým datům ČÚZK. Modely vznikly pro hru [Heroes of Třebová](https://heroes.kaln.cz) a jsou zjednodušené.
+Tady jsou 3D modely České Třebové: Staré náměstí, okolí nádraží, Javorka, Horní město, kostel sv. Jakuba a další místa. Domy stojí na svých skutečných půdorysech a terén odpovídá výškovým datům ČÚZK. Modely jsou zjednodušené. Začínaly jako kulisy hry [Heroes of Třebová](https://heroes.kaln.cz).
+
+**Patří sem jen skutečná místa.** Podzemí, vymyšlené hospody a další věci vymyšlené pro hru tu nejsou.
 
 - **Co s nimi můžete dělat:** používat je, upravovat a šířit, i ve škole nebo v komerčním projektu. Stačí uvést autora a zdroje dat podle části [Licence](#licence). Upravená mapová data šiřte dál pod stejnou licencí ODbL.
 - **Nové náměstí** je nakreslené podle studie revitalizace z prosince 2024 (PČDP). Dnešní náměstí vypadá jinak.
-- **Co tu chybí:** sochy Sbratření a Sen, protože je ještě chrání autorské právo, postavy hrdinů ze hry a podrobnosti soukromých domů.
+- **Co tu chybí:** sochy Sbratření a Sen, protože je ještě chrání autorské právo, a podrobnosti soukromých domů. Chybí také interiéry. Přibudou, až je půjde udělat podle fotek skutečných místností.
 - **Když něco nesedí:** založte issue s adresou domu a nejlépe s vlastní fotkou.
