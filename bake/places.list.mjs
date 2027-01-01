@@ -5,7 +5,9 @@ export const HANDMADE = new Set((
   // Vyskočilova vila; the chapel and the gallery house in Moravská; the clinic; Javorka
   'w62196462 w763081731 w62195968 w62195914 w279714058 w279712821 w62191283 ' +
   // the rotunda with its gate and bell tower
-  'w62196325 w485787161 w485787160'
+  'w62196325 w485787161 w485787160 ' +
+  // the prayer house in Parník
+  'w62189495'
 ).split(' '))
 
 /** Only the front of these two is modelled, the plain house goes on behind it: the line of the front, its depth, the eaves and the ridge. */

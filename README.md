@@ -18,7 +18,7 @@ Two games take their town from here: Heroes of Třebová and World of Třebová.
 | `bake/` | The scripts which build the town for the viewer from `map/`, `assets/` and the aerial photo |
 | `check/` | What must hold before anything is published |
 | `assets/<zone>/<zone>.glb` | One part of the town with its best-known buildings modelled by hand |
-| `assets/<zone>/world.json` | Its ground heights, walls and lamps as data |
+| `assets/<zone>/world.json` | Its ground heights and obstacles as data |
 | `assets/hrbitov.glb`, `assets/world.json` | The same for the old cemetery |
 | `assets/worldmap.json` | Where each zone lies in the town |
 | `map/` | The whole town as data: houses, streets, trees, terrain |
@@ -43,7 +43,7 @@ The aerial photo shows one summer morning, so the cars and the tent on the squar
 
 ### The places
 
-These are the parts modelled by hand. The viewer takes from them only the buildings and monuments; the ground, streets, trees and ordinary houses in it are its own, measured ones.
+These are the parts modelled by hand. The viewer takes from them only the buildings and monuments; the ground, streets, trees and ordinary houses in it are its own, measured ones. The pictures show the places in the viewer.
 
 | Zone | What it shows | Preview |
 |---|---|---|
@@ -53,19 +53,16 @@ These are the parts modelled by hand. The viewer takes from them only the buildi
 | `moravska` | Moravská street, the old house with a wooden gallery in Kobylí důl and the small chapel | [<img src="previews/moravska.webp" width="320" alt="moravska">](previews/moravska.webp) |
 | `nadrazi` | Náměstí Jana Pernera, by the station | [<img src="previews/nadrazi.webp" width="320" alt="nadrazi">](previews/nadrazi.webp) |
 | `krucifix` | The stone crucifix of 1762 | [<img src="previews/krucifix.webp" width="320" alt="krucifix">](previews/krucifix.webp) |
-| `vila` | Vyskočilova vila and Nové náměstí | [<img src="previews/vila.webp" width="320" alt="vila">](previews/vila.webp) |
+| `vila` | Vyskočilova vila | [<img src="previews/vila.webp" width="320" alt="vila">](previews/vila.webp) |
 | `javorka` | Javorka park with its water pavilions | [<img src="previews/javorka.webp" width="320" alt="javorka">](previews/javorka.webp) |
-| `nahorach` | The pilgrimage chapel Na Horách and the stations of the cross | [<img src="previews/nahorach.webp" width="320" alt="nahorach">](previews/nahorach.webp) |
+| `nahorach` | The pilgrimage chapel Na Horách and the stations of the cross | The viewer does not reach there yet |
 | `parnik` | Parník, the prayer house by the railway | [<img src="previews/parnik.webp" width="320" alt="parnik">](previews/parnik.webp) |
 | `prazskeho` | Pražského street | [<img src="previews/prazskeho.webp" width="320" alt="prazskeho">](previews/prazskeho.webp) |
 | `nasplave` | Na Splavě | [<img src="previews/nasplave.webp" width="320" alt="nasplave">](previews/nasplave.webp) |
 
-Two places follow someone else's drawings:
+Up to version 0.2 the models also had street lamps where a lamp would be likely, and Nové náměstí after a study of its rebuilding. Neither stands there, so both are gone. The list `lamps` in `world.json` is empty until somebody maps the real ones.
 
-- **Nové náměstí** in `vila` is drawn after the town's revitalisation study from December 2024 (PČDP). It is a plan, not the present square.
-- **The prayer house** in `parnik` follows the architect's visualisations published at [kostelnatrati.cz](https://kostelnatrati.cz).
-
-**Street lamps** in the GLB files stand where a lamp would be likely: nobody has mapped them. The viewer leaves them out, together with the planned square and the prayer house.
+The prayer house in `parnik` was modelled after the architect's visualisations before it was finished. It has been in use since January 2026 and its outside agrees with the photos published at [kostelnatrati.cz](https://kostelnatrati.cz).
 
 There are no interiors yet. They will come once they can be made from photos of the real rooms. Do you have some of your own and want to share them? Open an issue.
 
@@ -145,7 +142,7 @@ If you change the map data and share the result, share it under the ODbL too.
 
 - **Map data:** © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), available under the Open Database License. Houses, streets, places and footprints come from there.
 - **Terrain and building heights:** [ČÚZK](https://www.cuzk.gov.cz/), data downloaded in 2026, digital models DMR 5G, DMP 1G and DMP OK, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changed: cut out, resampled, smoothed and moved to a local frame.
-- **Aerial photo** in the viewer and in `previews/mesto.webp`: Ortofoto ČR, © [ČÚZK](https://www.cuzk.gov.cz/), 2027, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changed: turned to the local frame, cut into squares, houses painted out of the ground, laid on the roofs, colours balanced.
+- **Aerial photo** in the viewer and in `previews/`: Ortofoto ČR, © [ČÚZK](https://www.cuzk.gov.cz/), 2027, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changed: turned to the local frame, cut into squares, houses painted out of the ground, laid on the roofs, colours balanced.
 - **Textures:** [Poly Haven](https://polyhaven.com/), CC0. Two were recoloured.
 - **References:** photos on [Wikimedia Commons](https://commons.wikimedia.org/), the [Heritage Catalogue of the National Heritage Institute](https://pamatkovykatalog.cz/), and the architects' photos of the town museum (KIP). None of the photos is included here.
 
@@ -164,7 +161,7 @@ Skutečná Česká Třebová ve 3D: asi 2 500 domů ve středu města, ulice, st
 Město si odtud berou dvě hry, Heroes of Třebová a World of Třebová.
 
 - **Co s nimi můžete dělat:** používat je, upravovat a šířit, i ve škole nebo v komerčním projektu. Stačí uvést autora a zdroje dat podle části [Licence](#licence). Upravená mapová data šiřte dál pod stejnou licencí ODbL.
-- **Nové náměstí** je nakreslené podle studie revitalizace z prosince 2024 (PČDP). Dnešní náměstí vypadá jinak.
+- **Co zmizelo:** do verze 0.2 měly modely i lampy postavené odhadem a Nové náměstí podle studie přestavby. Nic z toho v Třebové nestojí, a tak to tu už není.
 - **Co tu chybí:** sochy Sbratření a Sen, protože je ještě chrání autorské právo, a podrobnosti soukromých domů. Chybí také interiéry. Přibudou, až je půjde udělat podle fotek skutečných místností.
 - **Co je odhad:** barva stěn u většiny domů, místo oken na stěně a druh stromů. Podrobně to říká tabulka [What is measured and what is a guess](#what-is-measured-and-what-is-a-guess).
 - **Když něco nesedí:** založte issue s adresou domu a nejlépe s vlastní fotkou.

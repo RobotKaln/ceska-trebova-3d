@@ -1,8 +1,7 @@
 /**
  * Puts the hand-made models of assets/ on their places in the town: assets/ -> web/public/town/places/.
  *   node bake/places.mjs
- * Only what stands there in reality goes in. Left out: the ground, streets, trees and plain houses (the town has its own,
- * measured ones), street lamps (nobody mapped them, the models have them by guess), and plans which are not built.
+ * Left out: the ground, streets, trees and plain houses, for the town has its own, measured ones.
  */
 import fs from 'node:fs'
 import path from 'node:path'
@@ -15,10 +14,8 @@ import { bin, face, io, write } from './glb.mjs'
 import { picture } from './picture.mjs'
 
 /** how much lower the zero of a place lies than the zero of the town */
-const DROP = { namesti: 0.01, hrbitov: -9, hornimesto: 10.52, moravska: 1.5, nadrazi: -10.05, krucifix: -8.91, vila: 0.14, javorka: -23.46, prazskeho: -0.35, nasplave: 6.28 }
+const DROP = { namesti: 0.01, hrbitov: -9, hornimesto: 10.52, moravska: 1.5, nadrazi: -10.05, krucifix: -8.91, vila: 0.14, javorka: -23.46, prazskeho: -0.35, nasplave: 6.28, parnik: -4.56 }
 const at = JSON.parse(fs.readFileSync(path.join(ROOT, 'assets/worldmap.json'), 'utf8')).zones
-/** the new square after the study of 2024; the prayer house after the drawings of its architect */
-const PLANS = /_nn_|Modlitebna/
 /** takes the roofs of a model out of it and lays the photo on them, as on all the other roofs of the town */
 function roofs(doc, [x, y], drop) {
   const b = bin(), rings = [], box = [Infinity, Infinity, -Infinity, -Infinity], leans = new Map()
@@ -51,10 +48,10 @@ for (const [zone, drop] of Object.entries(DROP)) {
   const doc = (await io.read(path.join(ROOT, 'assets', zone === 'hrbitov' ? 'hrbitov.glb' : `${zone}/${zone}.glb`))).setLogger(new Logger(Logger.Verbosity.WARN)), scene = doc.getRoot().listScenes()[0], names = new Set(), mine = new Set()
   for (const node of scene.listChildren()) {
     const name = node.getName(), key = name.replace(/^(House_glass|House_plinth|House_win|House|Roof|Onion)_/, '').replace(/_S_.*$/, '')
-    let keep = !!node.getMesh() && !/^(Terrain|Tree_|Portal_|Path_|Track_)/.test(name) && !PLANS.test(name)
-    if (zone === 'hrbitov') keep &&= !/^(House_|Roof_\d|Lantern_post)/.test(name)
+    let keep = !!node.getMesh() && !/^(Terrain|Tree_|Portal_|Path_|Track_)/.test(name)
+    if (zone === 'hrbitov') keep &&= !/^(House_|Roof_\d)/.test(name)
     else {
-      keep &&= !/^[wrx]\d/.test(key) && !/^(Lantern_(post|head)|Statue_Railway|Plinth_plain)|_plain$/.test(name)
+      keep &&= !/^([wrx]\d|plain)/.test(key) && !/^(Statue_Railway|Plinth_plain)|_plain$/.test(name)
       // the church is seen from two places
       if (keep && /^(House|Roof|Onion)_/.test(name)) { const id = key.replace(/Roof$/, ''), whose = `${id}${id === 'Vila' ? zone : ''}`; if (!mine.has(whose) && taken.has(whose)) keep = false; else { taken.add(whose); mine.add(whose) } }
     }

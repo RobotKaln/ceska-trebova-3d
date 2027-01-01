@@ -16,8 +16,11 @@ const glb = (f) => { const b = fs.readFileSync(at(f)); return JSON.parse(b.subar
 // ---- the models: nothing from the games, no statue under copyright ----
 const GAME = /dungeon|tunnel|stola|adit|boss|npc|enemy|weapon|quest|darkplate|interior|sbrat|(^|_)sen(_|$)|hero/i
 for (const f of [...walk('assets'), ...walk(`${TOWN}/places`)].filter((f) => f.endsWith('.glb'))) { const j = glb(f); for (const k of ['nodes', 'meshes', 'materials', 'images']) for (const { name } of j[k] ?? []) if (GAME.test(name ?? '')) fault(`${f}: ${k} ${name}`) }
-// what stands in the town is measured or modelled after photos: no lamp by guess, no plan which is not built
-for (const f of walk(`${TOWN}/places`).filter((f) => f.endsWith('.glb'))) for (const { name } of glb(f).nodes ?? []) if (/^Lantern_(post|head)|_nn_|Modlitebna|^Portal_/.test(name ?? '')) fault(`${f}: ${name} is not real`)
+// what stands here is measured or modelled after photos: no lamp by guess, no plan which is not built (the rotunda has a lantern of its own, Lantern_post.001)
+for (const f of [...walk('assets'), ...walk(`${TOWN}/places`)]) {
+  if (f.endsWith('.glb')) for (const { name } of glb(f).nodes ?? []) if (/^Lantern_(post|head|nn)_|_nn_/.test(name ?? '') || (f.startsWith(TOWN) && /^Portal_/.test(name ?? ''))) fault(`${f}: ${name} is not real`)
+  if (f.endsWith('/world.json')) { const n = read(f).lamps?.length; if (n) fault(`${f}: ${n} lamps nobody has mapped`) }
+}
 
 // ---- the map: places, not people ----
 const TITLE = /(^|[\s,])(Ing|Mgr|Bc|MUDr|MVDr|MDDr|JUDr|PhDr|PharmDr|RNDr|DiS)\./
