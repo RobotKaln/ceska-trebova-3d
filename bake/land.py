@@ -77,18 +77,21 @@ def outline(r, p):
 def crowns():
     """each tree of map/trees.json with the colour of its crown: [x, y, height, radius, r, g, b]"""
     from looks import rgb, within
-    L = json.load(open(f"{ROOT}/map/lean.json")); town = houses(); H = {h["id"]: np.mean(h["pts"], 0) for h in town}; ids = [i for i in L["houses"] if i in H]; mid = np.array([H[i] for i in ids]); pic = np.array([L["houses"][i] for i in ids]); places = np.array(L["places"]); out = []
+    L = json.load(open(f"{ROOT}/map/lean.json")); town = houses(); H = {h["id"]: np.mean(h["pts"], 0) for h in town}; ids = [i for i in L["houses"] if i in H]; mid = np.array([H[i] for i in ids]); pic = np.array([L["houses"][i] for i in ids]); places = np.array(L["places"]); out, false = [], 0
     spot = np.random.default_rng(1).uniform(-1, 1, (60, 2)); spot = spot[np.hypot(*spot.T) < 1]
-    trees = sorted((t for t in json.load(open(f"{ROOT}/map/trees.json")) if (t[0] // TILE, t[1] // TILE) in SQUARES), key=lambda t: (t[0] // TILE, t[1] // TILE)); near = cKDTree(mid).query(np.array([t[:2] for t in trees], float))[1]
+    rough = json.load(open(f"{ROOT}/map/crowns.json")); trees = sorted((t + [q] for t, q in zip(json.load(open(f"{ROOT}/map/trees.json")), rough) if (t[0] // TILE, t[1] // TILE) in SQUARES), key=lambda t: (t[0] // TILE, t[1] // TILE)); near = cKDTree(mid).query(np.array([t[:2] for t in trees], float))[1]
     # no tree grows through a house which the map of the trees did not know yet; where one was finished after the photo they had to make room
     late = [(np.array(h["pts"], float), 3.0 if "new" in h else 1.0) for h in town if "new" in h or h["id"][0] == "b"]
     def built(p): return any(within(r, p[None])[0] or outline(r, p) < room for r, room in late if (r.min(0) - 4 < p).all() and (r.max(0) + 4 > p).all())
-    for (x, y, h, r), q in zip(trees, near):
+    for (x, y, h, r, rough), q in zip(trees, near):
         if built(np.array([x, y], float)): continue
         p = np.array([x, y], float); k = (p - places[pic[q]]) / L["height"]; c = rgb(p + k * h * 0.75 + spot * min(r, 4) * 0.8); c = c[np.isfinite(c[:, 0])]
         if not len(c): continue
-        v = np.median(c[c.sum(1) >= np.median(c.sum(1))], 0) ** (1 / 2.2); out.append([x, y, h, r, *(int(round(255 * q)) for q in v)])
-    json.dump(out, open(f"{OUT}/trees.json", "w"), separators=(",", ":")); return len(out)
+        v = np.median(c[c.sum(1) >= np.median(c.sum(1))], 0) ** (1 / 2.2); red, green, blue = 255 * v
+        # smooth or not green at all: a roof, a lorry, a wagon
+        if h < 13 and ((rough < 12 and green - max(red, blue) < 3 and max(red, green, blue) > 90) or (rough < 25 and green < max(red, blue) and max(red, green, blue) > 110)): false += 1; continue
+        out.append([x, y, h, r, *(int(round(q)) for q in (red, green, blue))])
+    json.dump(out, open(f"{OUT}/trees.json", "w"), separators=(",", ":")); return len(out), "trees,", false, "taken for roofs and lorries"
 
 if __name__ == "__main__":
-    z, z0 = town(); country(z, z0); print(crowns(), "trees"); print({f: os.path.getsize(f"{OUT}/{f}") for f in os.listdir(OUT) if os.path.isfile(f"{OUT}/{f}")})
+    z, z0 = town(); country(z, z0); print(*crowns()); print({f: os.path.getsize(f"{OUT}/{f}") for f in os.listdir(OUT) if os.path.isfile(f"{OUT}/{f}")})

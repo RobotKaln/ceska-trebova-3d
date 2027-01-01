@@ -6,8 +6,9 @@ Writes map/surface.json {house: {...}} for the houses about which the newer surf
   new: 1      finished after the photo: neither its height nor its roof is known, and the photo shows what was there before
   roof        [share of flat, share of hips, direction of the ridge in degrees, eaves, ridge(, direction a single slope rises to)]
   h, hm       how high it is over the ground: nearly the highest place, and the middle one
-  why         small: too small for the laser; slope: one slope where the laser guessed a ridge; height: another height than the laser says
-town.json stays as it is. The rasters are kept in cache/map/."""
+  why         small: too small for the laser; slope: one slope where the laser guessed a ridge; height: another height than the laser says; roof: a roof on posts
+Writes also map/crowns.json: how rough the surface is around the top of each tree of trees.json, in centimetres. A crown is rough; what is
+smooth is a roof, a lorry or a wagon. town.json and trees.json stay as they are. The rasters are kept in cache/map/."""
 import json, math, os, subprocess, sys
 import numpy as np
 from scipy import ndimage
@@ -77,18 +78,29 @@ def large(Z, inn):
     return [round(float((s < 0.2).mean()), 2), round(float(w[along].sum() / w.sum()), 2), round(math.degrees(fall + math.pi / 2) % 180), lo, hi]
 
 out, every, blocks = {}, {}, {}
+trees = json.load(open(os.path.join(HERE, "trees.json"))); crowns = [99] * len(trees); groves = {}
+for n, t in enumerate(trees): groves.setdefault((t[0] // SIDE, t[1] // SIDE), []).append(n)
+DX, DY = np.meshgrid(np.arange(-1.5, 1.51, 0.5), np.arange(-1.5, 1.51, 0.5)); FLAT = np.c_[np.ones(DX.size), DX.ravel(), DY.ravel()]; FLAT = np.eye(DX.size) - FLAT @ np.linalg.pinv(FLAT)   # what a plane does not explain
 for h in town["houses"]: c = np.mean(h["pts"], 0); blocks.setdefault((int(c[0] // SIDE), int(c[1] // SIDE)), []).append(h)
 only = os.environ.get("BLOCKS")            # "k/n": a share of the blocks, to try something
-for n, at in enumerate(sorted(blocks)):
+for n, at in enumerate(sorted({*blocks, *groves})):
     if only and n % int(only.split("/")[1]) != int(only.split("/")[0]): continue
     top, land = raster("dmp", 0.5, "dmp05", at), raster("dmr5g", 1.0, "dmr5g", at)
-    for h in blocks[at]:
+    if at in groves:
+        p = np.array([trees[k][:2] for k in groves[at]], float); z = top(p[:, 0, None, None] + DX, p[:, 1, None, None] + DY).reshape(len(p), -1)
+        for k, v in zip(groves[at], np.sqrt(((z @ FLAT) ** 2).mean(1))): crowns[k] = min(99, int(round(v * 100)))
+    for h in blocks.get(at, []):
         r = np.array(h["pts"], float); x, y = np.meshgrid(np.arange(r[:, 0].min() + 0.25 - 1, r[:, 0].max() + 1, 0.5), np.arange(r[:, 1].min() + 0.25 - 1, r[:, 1].max() + 1, 0.5)); inn = within(r, x, y)
         if inn.sum() < 8: continue
         Z = top(x, y); up = (Z - land(x, y))[inn]; mid, high = float(np.median(up)), float(np.percentile(up, 95)); size, kind = area(r), h["tags"]["building"]
         core = inn & (rim(r, x, y) > 0.5) if inn.sum() > 40 else inn; rough = float(np.median(np.abs(Z - ndimage.uniform_filter(Z, 5))[core])) if core.any() else 9   # a roof is made of planes, a crown is not
         done = max((register.get(h["id"]) or [0, "", 0])[1], h["tags"].get("start_date", "")); o = every[h["id"]] = {"mid": mid, "high": high, "rough": rough, "size": size}
         if kind in ("ruins", "no"): out[h["id"]] = {"gone": 1}; continue
+        if kind == "roof":                                                      # a roof on posts: where it lies, as a lid, a slope or a ridge
+            if mid < 1.5: out[h["id"]] = {"gone": 1}; continue
+            core = inn & (rim(r, x, y) > 0.5) if inn.sum() > 40 else inn; new, off, _ = simplest(r, x[core], y[core], Z[core])
+            if rough < 0.2 and off < 0.5: out[h["id"]] = {"roof": [round(v, 2) for v in new], "h": round(high, 2), "hm": round(mid, 2), "why": "roof"}
+            continue
         if mid < 0.9 and h["id"] not in SEEN: out[h["id"]] = {"new": 1} if done > PHOTO else {"gone": 1}; continue
         if done > PHOTO and rough > 0.2 and h["id"] not in SEEN: out[h["id"]] = {"new": 1}; continue
         if mid < 0.9: continue
@@ -101,5 +113,5 @@ for n, at in enumerate(sorted(blocks)):
         why = "small" if not old else "height" if abs(change) > 1 else "slope" if off < (0.15 if small else 0.2) and (len(new) > 5 or (small and new[0] > 0.5)) and old[0] <= 0.5 and old[4] - old[3] >= 0.6 else None
         if why: out[h["id"]] = {"roof": new, "h": round(high, 2), "hm": round(mid, 2), "why": why}
 if only: json.dump(every, open(os.path.join(RAW, f"every_{only.replace('/', '_')}.json"), "w")); json.dump(out, open(os.path.join(RAW, f"surface_{only.replace('/', '_')}.json"), "w")); sys.exit()
-json.dump(every, open(os.path.join(RAW, "every.json"), "w")); json.dump(out, open(os.path.join(HERE, "surface.json"), "w"), separators=(",", ":"))
-count = lambda k: sum(k in v for v in out.values()); print(f"{len(town['houses'])} houses: {count('gone')} do not stand, {count('new')} newer than the photo, {count('roof')} roofs measured anew:", {w: sum(v.get("why") == w for v in out.values()) for w in ("small", "slope", "height")})
+json.dump(every, open(os.path.join(RAW, "every.json"), "w")); json.dump(crowns, open(os.path.join(HERE, "crowns.json"), "w"), separators=(",", ":")); json.dump(out, open(os.path.join(HERE, "surface.json"), "w"), separators=(",", ":"))
+count = lambda k: sum(k in v for v in out.values()); print(f"{len(town['houses'])} houses: {count('gone')} do not stand, {count('new')} newer than the photo, {count('roof')} roofs measured anew:", {w: sum(v.get("why") == w for v in out.values()) for w in ("small", "slope", "height", "roof")})

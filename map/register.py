@@ -1,32 +1,36 @@
 """What the register of buildings (RÚIAN, ČÚZK, CC BY 4.0) knows about the houses of the map: the number of floors, the day
-the house was finished, what it is built of. It also brings the houses the map does not have yet.
+the house was finished, what it is built of. It also brings the houses the map does not have yet, and from the national map (ZABAGED, ČÚZK, CC BY 4.0) the
+roofs on posts, as over the platforms, and the sheds.
   .venv/bin/python map/register.py
 Writes map/register.json {house: [floors, finished, built of]} (0 or "" where the register says nothing) and adds the missing houses to
-map/town.json as b<number in the register>; what is in town.json stays as it is. The answers are kept in cache/map/."""
+map/town.json as b<number in the register> or z<number in ZABAGED>; what is in town.json stays as it is. The answers are kept in cache/map/."""
 import collections, concurrent.futures, datetime, json, os, subprocess, sys, urllib.parse
 import numpy as np
 from PIL import Image, ImageDraw
 HERE = os.path.dirname(os.path.abspath(__file__)); RAW = os.path.join(HERE, "../cache/map"); os.makedirs(RAW, exist_ok=True)
 sys.path.insert(0, os.path.join(HERE, "../bake")); from frame import E, N, O, SQUARES, TILE, X0, X1, Y0, Y1  # noqa: E402
-URL = "https://ags.cuzk.gov.cz/arcgis/rest/services/RUIAN/MapServer/3/query?"
+URL = "https://ags.cuzk.gov.cz/arcgis/rest/services/{}/query?"
+RUIAN, SHELTERS = ("RUIAN/MapServer/3", "ruian", "kod,dokonceni,pocetpodlazi,druhkonstrukcekod,zpusobvyuzitikod"), ("ZABAGED_POLOHOPIS/MapServer/105", "zabaged105", "fid_zbg,podtypob_p")
 USE = {1: "industrial", 6: "apartments", 7: "house", 8: "cabin", 10: "retail", 12: "industrial", 13: "farm_auxiliary", 17: "transportation", 18: "garage", 21: "greenhouse"}
 INSTEAD = {24311642, 87318512}             # the map has a whole yard as their plan; the surface finds that nothing so large stands there
 PART = 4                                   # one question covers so many squares on a side
 
-def ask(part):
-    p = os.path.join(RAW, f"ruian_{part[0]}_{part[1]}.json")
+def ask(part, what=RUIAN):
+    p = os.path.join(RAW, f"{what[1]}_{part[0]}_{part[1]}.json")
     if not os.path.exists(p):
         s = PART * TILE; c = np.array([O + x * E + y * N for x in (part[0] * s, part[0] * s + s) for y in (part[1] * s, part[1] * s + s)]); lo, hi = c.min(0), c.max(0)
         q = {"where": "1=1", "geometry": f"{lo[0]},{lo[1]},{hi[0]},{hi[1]}", "geometryType": "esriGeometryEnvelope", "inSR": 5514, "outSR": 5514, "returnGeometry": "true", "f": "json",
-             "outFields": "kod,dokonceni,pocetpodlazi,druhkonstrukcekod,zpusobvyuzitikod"}
-        r = subprocess.run(["curl", "-s", "-f", "-m", "60", "--retry", "3", "--retry-delay", "4", URL + urllib.parse.urlencode(q)], check=True, capture_output=True, text=True).stdout
+             "outFields": what[2]}
+        r = subprocess.run(["curl", "-s", "-f", "-m", "60", "--retry", "3", "--retry-delay", "4", URL.format(what[0]) + urllib.parse.urlencode(q)], check=True, capture_output=True, text=True).stdout
         assert not json.loads(r).get("exceededTransferLimit") and "features" in json.loads(r), r[:200]
         open(p, "w").write(r)
     return json.load(open(p))["features"]
-found = {}
+found, shelters, parts = {}, {}, sorted({(i // PART, j // PART) for i, j in SQUARES})
 with concurrent.futures.ThreadPoolExecutor(3) as pool:
-    for fs in pool.map(ask, sorted({(i // PART, j // PART) for i, j in SQUARES})):
+    for fs in pool.map(ask, parts):
         for f in fs: found[f["attributes"]["kod"]] = f
+    for fs in pool.map(lambda p: ask(p, SHELTERS), parts):
+        for f in fs: shelters[f["attributes"]["fid_zbg"]] = f
 def ring(f):
     d = np.array(f["geometry"]["rings"][0], float)[:, :2] - O; r = np.c_[d @ E, d @ N]
     return r[:-1] if np.allclose(r[0], r[-1]) else r
@@ -59,15 +63,21 @@ def ground(p):
     u = (p - [info["x0"], info["y0"]]) / info["step"]; i, j = np.floor(u).astype(int).T; f, g = (u - np.floor(u)).T
     return (G[j, i] * (1 - f) + G[j, i + 1] * f) * (1 - g) + (G[j + 1, i] * (1 - f) + G[j + 1, i + 1] * f) * g
 added = []
+def add(id_, r, t):
+    foot = ground(r); added.append({"id": id_, "pts": [[round(float(x), 2), round(float(y), 2)] for x, y in r], "h": None, "hm": None, "base": round(float(foot.min()), 2), "top": round(float(foot.max()), 2), "roof": None, "tags": t})
 for j, (a, r) in enumerate(regs, 1):
     id_ = f"b{a['kod']}"
     if id_ in have or (taken[j] > 0.2 * max(full[j], 1) and a["kod"] not in INSTEAD) or full[j] < 9 * Q * Q: continue
-    foot = ground(r); t = {"building": USE.get(a["zpusobvyuzitikod"], "yes")}
+    t = {"building": USE.get(a["zpusobvyuzitikod"], "yes")}
     if a["pocetpodlazi"]: t["building:levels"] = str(a["pocetpodlazi"])
     if a["dokonceni"] is not None: t["start_date"] = day(a["dokonceni"])
-    added.append({"id": id_, "pts": [[round(float(x), 2), round(float(y), 2)] for x, y in r], "h": None, "hm": None, "base": round(float(foot.min()), 2), "top": round(float(foot.max()), 2), "roof": None, "tags": t})
-    v = [a["pocetpodlazi"] or 0, day(a["dokonceni"]), a["druhkonstrukcekod"] or 0]
+    add(id_, r, t); v = [a["pocetpodlazi"] or 0, day(a["dokonceni"]), a["druhkonstrukcekod"] or 0]
     if any(v): out[id_] = v
+# ---- roofs on posts and sheds: where no house stands yet ----
+more = [(f"z{k}", ring(f), f["attributes"]["podtypob_p"]) for k, f in sorted(shelters.items())]; more = [m for m in more if m[0] not in have and inside(m[1])]
+free, mine = paint([h["pts"] for h in houses + added]) == 0, paint([r for _, r, _ in more]); full = np.bincount(mine, minlength=len(more) + 1); alone = np.bincount(mine[free], minlength=len(more) + 1); known = len(added)
+for n, (id_, r, kind) in enumerate(more, 1):
+    if full[n] >= 9 * Q * Q and alone[n] > 0.65 * full[n]: add(id_, r, {"building": "shed" if kind.startswith("kůlna") else "greenhouse" if kind.startswith("skleník") else "roof"})
 houses += added
 json.dump(town, open(path, "w"), ensure_ascii=False, separators=(",", ":")); json.dump(out, open(os.path.join(HERE, "register.json"), "w"), separators=(",", ":"))
-print(f"{len(regs)} buildings in the register, {len(out)} of our houses known to it in some way, floors of {sum(v[0] > 0 for v in out.values())}, {len(added)} houses added")
+print(f"{len(regs)} buildings in the register, {len(out)} of our houses known to it in some way, floors of {sum(v[0] > 0 for v in out.values())}, {known} houses, {len(added) - known} sheds and roofs on posts added")

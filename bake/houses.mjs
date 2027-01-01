@@ -66,9 +66,10 @@ export function house(h, me, { ground, who, eave: eaveOf }, wallColour, roofColo
   const lid = (r, z) => { for (const t of ShapeUtils.triangulateShape(r.map(([x, y]) => new Vector2(x, y)), [])) roof(t.map((i) => [...r[i], z])) }
   if (tag === 'roof') {
     // only a roof on posts
-    const z = h.base + clamp(h.h ?? 4, 2.6, 8); lid(ring, z + 0.3); for (const t of ShapeUtils.triangulateShape(ring.map(([x, y]) => new Vector2(x, y)), [])) trim(t.map((i) => [...ring[i], z]), [0, 0, -1], under)
-    ring.forEach((a, i) => { const b = ring[(i + 1) % ring.length]; trim([[...a, z], [...b, z], [...b, z + 0.3], [...a, z + 0.3]], [b[1] - a[1], a[0] - b[0], 0]) })
-    return { eave: z, ridge: z, flat: true }
+    const mean = h.fine ? (h.roof[3] + h.roof[4]) / 2 : h.base + clamp(h.h ?? 3, 2.6, 8), z = (p) => (rise ? lid1(p) : mean) - 0.2, faces = ShapeUtils.triangulateShape(ring.map(([x, y]) => new Vector2(x, y)), [])
+    for (const t of faces) { roof(t.map((i) => [...ring[i], z(ring[i]) + 0.2])); trim(t.map((i) => [...ring[i], z(ring[i])]), [0, 0, -1], under) }
+    ring.forEach((a, i) => { const b = ring[(i + 1) % ring.length]; trim([[...a, z(a)], [...b, z(b)], [...b, z(b) + 0.2], [...a, z(a) + 0.2]], [b[1] - a[1], a[0] - b[0], 0]) })
+    return { eave: mean, ridge: mean, flat: true }
   }
 
   // ---- walls ----
