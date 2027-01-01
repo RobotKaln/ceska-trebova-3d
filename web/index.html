@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Česká Třebová ve 3D</title>
+<meta name="description" content="Skutečná Česká Třebová ve 3D přímo v prohlížeči: domy podle map a laserového měření, střechy a země z letecké fotografie.">
+<meta name="theme-color" content="#f4f1ea">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23b4432f' d='M3 17 16 6l13 11z'/%3E%3Cpath fill='%23e9dfc8' d='M6 17h20v10H6z'/%3E%3Cpath fill='%23364350' d='M14 20h4v7h-4z'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="./src/style.css">
+</head>
+<body>
+<canvas id="view" aria-label="Trojrozměrný model České Třebové. Posouvejte ho prstem nebo myší."></canvas>
+<div id="labels" aria-hidden="true"></div>
+
+<header>
+  <h1>Česká Třebová <span>ve&nbsp;3D</span></h1>
+  <div class="find">
+    <input id="find" type="search" placeholder="Ulice, číslo domu, místo" aria-label="Hledat ulici, číslo domu nebo místo" autocomplete="off" enterkeyhint="search">
+    <ul id="found" role="listbox" hidden></ul>
+  </div>
+</header>
+
+<nav id="tour" aria-label="Zajímavá místa"></nav>
+
+<section id="card" aria-live="polite" hidden></section>
+<p id="street" aria-live="polite" hidden></p>
+
+<div id="bar" role="toolbar" aria-label="Ovládání">
+  <button id="fly" aria-pressed="true">Létat</button>
+  <button id="walk" aria-pressed="false">Chodit</button>
+  <button id="honest" aria-pressed="false">Co je skutečné</button>
+  <button id="about" aria-label="O projektu">?</button>
+</div>
+<div id="stick" hidden><i></i></div>
+<p id="hint" hidden></p>
+
+<dialog id="info">
+  <h2>Skutečné město, nic vymyšleného</h2>
+  <p>Model ukazuje střed České Třebové tak, jak ho změřili a vyfotili. Kde data chybí, je vidět jen prostý náznak. Tlačítko „Co je skutečné“ ho obarví fialově.</p>
+  <h3>Co je změřené</h3>
+  <ul>
+    <li>půdorys a výška domů, tvar a sklon většiny střech</li>
+    <li>obrázek střech a země: letecká fotografie, 12,5 cm na bod</li>
+    <li>terén a místo, výška a šířka stromů</li>
+    <li>barva stěn u domů, kde je na fotce vidět</li>
+  </ul>
+  <h3>Co je odhad</h3>
+  <ul>
+    <li>okna: počet pater sedí, přesné místo na stěně ne</li>
+    <li>barva stěn u většiny domů: všechny mají stejnou omítku, dokud ji někdo nevyfotí</li>
+    <li>druh stromů a tvar jejich korun</li>
+  </ul>
+  <p>Kostel, rotunda, radnice, muzeum, gymnázium a další známé domy jsou vymodelované ručně podle fotek.</p>
+  <p class="fine">Mapa © <a href="https://www.openstreetmap.org/copyright">přispěvatelé OpenStreetMap</a> (ODbL). Letecká fotografie, terén a výšky: <a href="https://www.cuzk.gov.cz/">ČÚZK</a>, 2026 a 2027, <a href="https://creativecommons.org/licenses/by/4.0/deed.cs">CC BY 4.0</a>, upraveno: otočeno, rozřezáno, z fotky země jsou odstraněné domy, barvy jsou vyvážené. Model: CC BY 4.0. <a href="https://github.com/TomKalina/ceska-trebova-3d">Zdrojová data a kód na GitHubu</a>, tam také můžete nahlásit chybu.</p>
+  <form method="dialog"><button autofocus>Zavřít</button></form>
+</dialog>
+
+<div id="wait" role="status"><b>Stavím město…</b><progress max="1" value="0"></progress></div>
+<p id="source"><a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a> · <a href="https://www.cuzk.gov.cz/">© ČÚZK</a></p>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
