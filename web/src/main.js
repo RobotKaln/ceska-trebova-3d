@@ -40,7 +40,7 @@ function setWalking(on, at) {
   } else { const z = world.ground(me.x, me.y), f = new THREE.Vector3(Math.sin(me.yaw), 0, -Math.cos(me.yaw)); controls.target.set(me.x, z + 2, -me.y); camera.position.copy(controls.target).addScaledVector(f, -60); camera.position.y += 45; controls.update() }
 }
 /** the nearest place where no house stands */
-function free(x, y) { for (let r = 0; r < 60; r += 1) for (let a = 0; a < 16; a++) { const p = [x + r * Math.cos((a * Math.PI) / 8), y + r * Math.sin((a * Math.PI) / 8)]; if (!world.houses.at(...p, 0.6)) return p } return [x, y] }
+function free(x, y) { for (let r = 0; r < 60; r += 1) for (let a = 0; a < 16; a++) { const p = [x + r * Math.cos((a * Math.PI) / 8), y + r * Math.sin((a * Math.PI) / 8)]; if (!world.houses.at(...p, 0.6, true)) return p } return [x, y] }
 let passed = 0
 function walk(dt) {
   const k = (...c) => (c.some((q) => keys.has(q)) ? 1 : 0); let f = k('KeyW', 'ArrowUp') - k('KeyS', 'ArrowDown') - stick.y, s = k('KeyD') - k('KeyA') + stick.x; me.yaw += (k('ArrowRight') - k('ArrowLeft')) * dt * 0.0018
@@ -48,7 +48,7 @@ function walk(dt) {
   if (l > 0.02) {
     const v = (k('ShiftLeft', 'ShiftRight') ? 14 : 4.2) * Math.min(dt, 60) / 1000, dx = (Math.sin(me.yaw) * f + Math.cos(me.yaw) * s) * v, dy = (Math.cos(me.yaw) * f - Math.sin(me.yaw) * s) * v
     // along a wall one slides
-    if (!world.houses.at(me.x + dx, me.y + dy, 0.45)) { me.x += dx; me.y += dy } else if (!world.houses.at(me.x + dx, me.y, 0.45)) me.x += dx; else if (!world.houses.at(me.x, me.y + dy, 0.45)) me.y += dy
+    if (!world.houses.at(me.x + dx, me.y + dy, 0.45, true)) { me.x += dx; me.y += dy } else if (!world.houses.at(me.x + dx, me.y, 0.45, true)) me.x += dx; else if (!world.houses.at(me.x, me.y + dy, 0.45, true)) me.y += dy
     dirty = true
   }
   camera.position.set(me.x, world.ground(me.x, me.y) + 1.7, -me.y); camera.rotation.set(me.pitch, -me.yaw, 0, 'YXZ'); if (k('ArrowRight', 'ArrowLeft')) dirty = true

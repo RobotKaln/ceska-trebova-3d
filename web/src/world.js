@@ -211,6 +211,6 @@ function lay(houses) {
   return {
     all: houses,
     /** the house at a place, or one nearer than `m` metres */
-    at(x, y, m = 0) { let best = null, far = m; for (const h of cells.get(Math.floor(x / S) * 4096 + Math.floor(y / S)) ?? []) { if (x < h.box[0] - m || x > h.box[2] + m || y < h.box[1] - m || y > h.box[3] + m) continue; if (inside(h.pts, x, y)) return h; const d = edge(h.pts, x, y); if (d < far) { far = d; best = h } } return best },
+    at(x, y, m = 0, walking = false) { let best = null, far = m; for (const h of cells.get(Math.floor(x / S) * 4096 + Math.floor(y / S)) ?? []) { if ((walking && h.src & 32) || x < h.box[0] - m || x > h.box[2] + m || y < h.box[1] - m || y > h.box[3] + m) continue; if (inside(h.pts, x, y)) return h; const d = edge(h.pts, x, y); if (d < far) { far = d; best = h } } return best },
   }
 }
