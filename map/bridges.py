@@ -13,6 +13,9 @@ from raster import SIDE, raster  # noqa: E402
 from frame import E, N, O, SQUARES, TILE, X0, X1, Y0, Y1  # noqa: E402
 STEP, AWAY, REACH = 0.5, 18.0, {"foot": 12.0, "road": 14.0, "rail": 26.0}
 WIDE = {"w62206245": 4.0, "w465023091": 4.0}         # as wide as on the photo, where trees or a railing spoil the measuring
+# the footbridge over the station, built in 2026: about 120 m of steel on concrete pillars (archiweb.cz, April 2026), but neither the surface
+# of June 2024 nor the photo knows it, and how high and wide it is has not been found
+UNKNOWN = {"w1422445731"}
 town = json.load(open(os.path.join(HERE, "town.json"))); blocks = {}
 
 def heights(P):
@@ -103,7 +106,7 @@ def covers(d, p):
     return inn or near < 1
 
 if __name__ == "__main__":
-    WAY = {"footway": "foot", "path": "foot", "cycleway": "foot", "steps": "foot"}; lines = [(s["id"], WAY.get(s["tags"].get("highway"), "road") if k == "streets" else "rail", np.array(s["pts"], float)) for k in ("streets", "rails") for s in town[k] if s["tags"].get("bridge")]
+    WAY = {"footway": "foot", "path": "foot", "cycleway": "foot", "steps": "foot"}; lines = [(s["id"], WAY.get(s["tags"].get("highway"), "road") if k == "streets" else "rail", np.array(s["pts"], float)) for k in ("streets", "rails") for s in town[k] if s["tags"].get("bridge") and s["id"] not in UNKNOWN]
     lines = [l for l in lines if (int(l[2].mean(0)[0] // TILE), int(l[2].mean(0)[1] // TILE)) in SQUARES]; known = [l[2] for l in lines]
     gap = lambda p: min((float(np.hypot(*(along(k, np.linspace(0, np.hypot(*np.diff(k, axis=0).T).sum(), 20))[0] - p).T).min()) for k in known), default=99)
     extra = [l for l in national() if (int(l[2].mean(0)[0] // TILE), int(l[2].mean(0)[1] // TILE)) in SQUARES and gap(l[2].mean(0)) > 6]
