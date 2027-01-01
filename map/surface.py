@@ -9,31 +9,15 @@ Writes map/surface.json {house: {...}} for the houses about which the newer surf
   why         small: too small for the laser; slope: one slope where the laser guessed a ridge; height: another height than the laser says; roof: a roof on posts
 Writes also map/crowns.json: how rough the surface is around the top of each tree of trees.json, in centimetres. A crown is rough; what is
 smooth is a roof, a lorry or a wagon. town.json and trees.json stay as they are. The rasters are kept in cache/map/."""
-import json, math, os, subprocess, sys
+import json, math, os, sys
 import numpy as np
 from scipy import ndimage
-HERE = os.path.dirname(os.path.abspath(__file__)); RAW = os.path.join(HERE, "../cache/map"); os.makedirs(RAW, exist_ok=True)
-sys.path[:0] = [HERE, os.path.join(HERE, "../bake")]; from tif import read_tif  # noqa: E402
-from frame import E, N, O, TILE  # noqa: E402
-PHOTO, SIDE, ROOM = "2024-06-23", 8 * TILE, 100
+HERE = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [HERE, os.path.join(HERE, "../bake")]; from raster import RAW, SIDE, raster  # noqa: E402
+PHOTO = "2024-06-23"
 # the photo shows their roof, though the surface says there is nothing (dug into a slope, or the plan lies aside) or the register that they came later
 SEEN = {"w307255452", "w62188593", "w485787162", "w1436741332", "w763081739", "w304969863", "w408265751", "w786906654", "w219050431", "w604121178", "w279713994",
         "w279713262", "b151799083", "w1594253044", "b151881669", "w1386048917", "w1455139325", "w1562748443"}
-town = json.load(open(os.path.join(HERE, "town.json"))); register = json.load(open(os.path.join(HERE, "register.json"))); Z0 = json.load(open(os.path.join(HERE, "ground.json")))["z0"]
-
-def raster(svc, px, tag, at):
-    """(heights, a function which reads them at places of the town) over one block"""
-    c = np.array([O + x * E + y * N for x in (at[0] * SIDE - ROOM, (at[0] + 1) * SIDE + ROOM) for y in (at[1] * SIDE - ROOM, (at[1] + 1) * SIDE + ROOM)]); lo, hi = np.floor(c.min(0)), np.ceil(c.max(0)); W, H = ((hi - lo) / px).astype(int)
-    p = os.path.join(RAW, f"{tag}_{at[0]}_{at[1]}.tif")
-    if not os.path.exists(p):
-        subprocess.run(["curl", "-s", "-f", "-m", "100", "--retry", "3", "--retry-delay", "4", "-o", p + ".part", f"https://ags.cuzk.gov.cz/arcgis2/rest/services/{svc}/ImageServer/exportImage?bbox={lo[0]:.0f},{lo[1]:.0f},{hi[0]:.0f},{hi[1]:.0f}"
-                        f"&bboxSR=5514&imageSR=5514&size={W},{H}&format=tiff&pixelType=F32&interpolation=RSP_BilinearInterpolation&f=image"], check=True); os.replace(p + ".part", p)
-    A = read_tif(p); assert A.shape == (H, W), (A.shape, H, W); bad = ~np.isfinite(A) | (A < 100) | (A > 2000)
-    if bad.any(): A = A[tuple(ndimage.distance_transform_edt(bad, return_distances=False, return_indices=True))]
-    def read(x, y):
-        sx, sy = O[0] + x * E[0] + y * N[0], O[1] + x * E[1] + y * N[1]
-        return ndimage.map_coordinates(A, [(hi[1] - sy) / px - 0.5, (sx - lo[0]) / px - 0.5], order=1, mode="nearest") - Z0
-    return read
+town = json.load(open(os.path.join(HERE, "town.json"))); register = json.load(open(os.path.join(HERE, "register.json")))
 
 def within(r, x, y):
     odd = np.zeros(np.shape(x), bool)
