@@ -5,7 +5,7 @@
  */
 import fs from 'node:fs'
 import path from 'node:path'
-import { OUT, TILE, address, eave, ground, inBox, leanAt, looks, middle, round, tileOf, town, who } from './map.mjs'
+import { OUT, TILE, address, eave, ground, inTown, leanAt, looks, middle, round, tileOf, town, who } from './map.mjs'
 import { PLAIN, house } from './houses.mjs'
 import { bin, face, write } from './glb.mjs'
 import { picture } from './picture.mjs'
@@ -13,11 +13,11 @@ import { BEHIND, HANDMADE, behind } from './places.list.mjs'
 
 const only = process.argv.slice(2), t0 = Date.now(), squares = new Map(), cards = []
 const linear = (hex) => [1, 3, 5].map((i) => (Number.parseInt(hex.slice(i, i + 2), 16) / 255) ** 2.2)
-town.houses.forEach((h, n) => { const m = middle(h.pts); if (!inBox(...m)) return; const k = tileOf(...m).join(); if (!squares.has(k)) squares.set(k, []); squares.get(k).push(n) })
+town.houses.forEach((h, n) => { const m = middle(h.pts); if (!inTown(...m)) return; const k = tileOf(...m).join(); if (!squares.has(k)) squares.set(k, []); squares.get(k).push(n) })
 
 // ---- the cards of the houses, the streets and the places one can look for ----
 town.houses.forEach((h, n) => {
-  const look = looks[h.id] ?? {}, byHand = HANDMADE.has(h.id); if (!inBox(...middle(h.pts))) return
+  const look = looks[h.id] ?? {}, byHand = HANDMADE.has(h.id); if (!inTown(...middle(h.pts))) return
   const card = { id: h.id, pts: h.pts.flat().map((v) => round(v, 10)), base: round(h.base, 10) }
   const a = address.get(n); if (a) { card.no = [...new Set(a.map((q) => q[0]))].join(', '); card.street = [...new Set(a.map((q) => q[1]).filter(Boolean))].join(', ') }
   // the register often says one storey where there are more: what the height rules out is left out
@@ -29,7 +29,7 @@ function since(date) { const ends = [1919, 1945, 1960, 1970, 1980, 1990, 2000], 
 const streets = new Map(), PUBLIC = /^(school|library|townhall|clinic|hospital|place_of_worship|post_office|bus_station|social_facility|theatre|community_centre|kindergarten)$/, places = new Map()
 for (const s of town.streets) if (s.tags.name) { if (!streets.has(s.tags.name)) streets.set(s.tags.name, []); streets.get(s.tags.name).push(s.pts) }
 for (const { tags, at, pts } of [...town.points, ...town.houses, ...town.areas]) {
-  const p = at ?? middle(pts); if (!tags.name || !inBox(...p) || tags.information || !(tags.historic || tags.railway === 'station' || tags.tourism === 'artwork' || tags.tourism === 'museum' || tags.leisure === 'park' || PUBLIC.test(tags.amenity ?? ''))) continue
+  const p = at ?? middle(pts); if (!tags.name || !inTown(...p) || tags.information || !(tags.historic || tags.railway === 'station' || tags.tourism === 'artwork' || tags.tourism === 'museum' || tags.leisure === 'park' || PUBLIC.test(tags.amenity ?? ''))) continue
   if (!places.has(tags.name)) places.set(tags.name, p.map((v) => round(v, 10)))
 }
 if (!only.length) {

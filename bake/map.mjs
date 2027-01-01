@@ -21,10 +21,12 @@ for (const h of town.houses) {
   h.h = h.hm >= 2.2 && h.hm <= most - 0.5 ? h.hm : 2.8; h.hm = h.h; h.roof = null; h.guessed = true
 }
 
-export const TILE = 128, BOX = { x0: -1280, y0: -1024, x1: 896, y1: 768 }
+const extent = read('map/extent.json')
+export const TILE = extent.tile, BOX = { x0: extent.x0, y0: extent.y0, x1: extent.x1, y1: extent.y1 }, SQUARES = extent.squares, mine = new Set(SQUARES.map((s) => s.join()))
 export const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), round = (v, k = 100) => Math.round(v * k) / k
 export const middle = (r) => [0, 1].map((k) => r.reduce((s, p) => s + p[k], 0) / r.length)
-export const inBox = (x, y) => x >= BOX.x0 && x < BOX.x1 && y >= BOX.y0 && y < BOX.y1
+/** is the place in one of the squares of the town? */
+export const inTown = (x, y) => mine.has(tileOf(x, y).join())
 export const tileOf = (x, y) => [Math.floor(x / TILE), Math.floor(y / TILE)]
 
 const info = read('map/ground.json'), file = fs.readFileSync(path.join(ROOT, 'map/ground.i16')), lidar = new Int16Array(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength))
@@ -35,29 +37,37 @@ export function ground(x, y) {
 }
 
 // ---- which house stands where ----
-const S = 0.5, cols = (BOX.x1 - BOX.x0) / S, rows = (BOX.y1 - BOX.y0) / S, owner = new Int16Array(cols * rows).fill(-1)
+const S = 0.5, N = TILE / S, owners = new Map()                   // for each square of the town the index of the house on every half metre
+const sheet = (i, j) => { const k = i * 4096 + j; let a = owners.get(k); if (!a && mine.has(`${i},${j}`)) owners.set(k, (a = new Int16Array(N * N).fill(-1))); return a }
 town.houses.forEach((h, n) => {
   if (h.tags.building === 'roof') return
   const r = h.pts, ys = r.map((p) => p[1])
-  for (let j = Math.max(0, Math.ceil((Math.min(...ys) - BOX.y0) / S - 0.5)); j < rows && BOX.y0 + (j + 0.5) * S <= Math.max(...ys); j++) {
-    const y = BOX.y0 + (j + 0.5) * S, xs = []
+  for (let j = Math.ceil(Math.min(...ys) / S - 0.5); (j + 0.5) * S <= Math.max(...ys); j++) {
+    const y = (j + 0.5) * S, xs = []
     for (let i = 0; i < r.length; i++) { const a = r[i], b = r[(i + 1) % r.length]; if ((a[1] > y) !== (b[1] > y)) xs.push(a[0] + ((y - a[1]) * (b[0] - a[0])) / (b[1] - a[1])) }
     xs.sort((a, b) => a - b)
-    for (let k = 0; k + 1 < xs.length; k += 2) for (let i = Math.max(0, Math.ceil((xs[k] - BOX.x0) / S - 0.5)); i < cols && BOX.x0 + (i + 0.5) * S <= xs[k + 1]; i++) owner[j * cols + i] = n
+    for (let k = 0; k + 1 < xs.length; k += 2) for (let i = Math.ceil(xs[k] / S - 0.5); (i + 0.5) * S <= xs[k + 1]; i++) { const a = sheet(Math.floor(i / N), Math.floor(j / N)); if (a) a[(j - Math.floor(j / N) * N) * N + i - Math.floor(i / N) * N] = n }
   }
 })
 /** index of the house at a place, or −1 */
-export const who = (x, y) => { const i = Math.floor((x - BOX.x0) / S), j = Math.floor((y - BOX.y0) / S); return i < 0 || j < 0 || i >= cols || j >= rows ? -1 : owner[j * cols + i] }
+export const who = (x, y) => { const i = Math.floor(x / S), j = Math.floor(y / S), a = owners.get(Math.floor(i / N) * 4096 + Math.floor(j / N)); return a ? a[(j - Math.floor(j / N) * N) * N + i - Math.floor(i / N) * N] : -1 }
 /** height of the eaves of a house, over the square */
 export const eave = (n) => { const h = town.houses[n]; return h.roof ? (h.roof[0] > 0.5 ? (h.roof[3] + h.roof[4]) / 2 : h.roof[3]) : h.base + (h.h ?? 3) * 0.66 }
 
 // ---- how the photo leans ----
-const placed = town.houses.map((h, n) => [n, middle(h.pts)]).filter(([n]) => town.houses[n].id in lean.houses)
+const placed = new Map(), L = 256
+for (const h of town.houses) if (h.id in lean.houses) { const m = middle(h.pts), k = `${Math.floor(m[0] / L)},${Math.floor(m[1] / L)}`; if (!placed.has(k)) placed.set(k, []); placed.get(k).push([lean.houses[h.id], m]) }
+function nearest(x, y) {
+  const i = Math.floor(x / L), j = Math.floor(y / L); let best = Infinity, pic
+  for (let r = 0; r < 64; r++) {
+    for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) if (Math.max(Math.abs(a), Math.abs(b)) === r) for (const [p, [u, v]] of placed.get(`${i + a},${j + b}`) ?? []) { const d = (u - x) ** 2 + (v - y) ** 2; if (d < best) { best = d; pic = p } }
+    if (best <= (r * L) ** 2) return pic
+  }
+  return pic ?? 0
+}
 /** how far aside the photo draws a point one metre above the ground of this place: [east, north] */
 export function leanAt(x, y, id) {
-  let pic = lean.houses[id]
-  if (pic === undefined) { let best = Infinity; for (const [n, [a, b]] of placed) { const d = (a - x) ** 2 + (b - y) ** 2; if (d < best) { best = d; pic = lean.houses[town.houses[n].id] } } }
-  const [a, b] = lean.places[pic]
+  const [a, b] = lean.places[lean.houses[id] ?? nearest(x, y)]
   return [(x - a) / lean.height, (y - b) / lean.height]
 }
 
