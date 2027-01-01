@@ -1,6 +1,6 @@
 # Česká Třebová in 3D
 
-The real Česká Třebová, a railway town in the Czech Republic, in 3D: the whole town with Parník and Lhotka, about 6,400 houses and shelters, its streets, trees and hills, and a viewer in which you can fly over it and walk through it.
+The real Česká Třebová, a railway town in the Czech Republic, in 3D: the whole town with Parník and Lhotka, about 6,850 houses, sheds and shelters, its streets, bridges, trees and hills, and a viewer in which you can fly over it and walk through it.
 
 **Only what is real belongs here.** The houses stand on their real plans with the heights and roofs the survey measured, and the aerial photo of the town lies on the roofs and the ground. Where the data say nothing, the model shows something plain and says that it is a guess. Dungeons, made-up pubs and other things invented for a game do not belong here.
 
@@ -25,8 +25,9 @@ Two games take their town from here: Heroes of Třebová and World of Třebová.
 | `map/looks.json`, `map/lean.json` | The colours of roofs and walls, and how the aerial photo leans |
 | `map/register.json`, `map/register.py` | From the building register: storeys, when a house was finished and what it is built of; the script also adds the houses, sheds and roofs on posts which OpenStreetMap does not have |
 | `map/surface.json`, `map/crowns.json`, `map/surface.py` | The town on 23 June 2024, measured from aerial pictures: which houses no longer stand, which are newer, the roofs the laser could not see |
+| `map/bridges.json`, `map/bridges.py` | The decks of 24 bridges: their edges, their height and where one can pass under them, measured in the same surface; the script also mends the ground under them in `map/ground.i16` |
 | `map/extent.json`, `map/extent.py` | Which squares of 128 m make up the town, and the script which chose them |
-| `map/fetch.py`, `map/tif.py` | The script that made the data in `map/`; it only adds to them |
+| `map/fetch.py`, `map/tif.py`, `map/raster.py` | The script that made the data in `map/`, which only adds to them, and what the scripts need to read the rasters of ČÚZK |
 | `previews/` | The pictures on this page |
 
 ### What is measured and what is a guess
@@ -35,15 +36,16 @@ The viewer has a button *Co je skutečné*, which tints every guess violet.
 
 | | Measured | A guess |
 |---|---|---|
-| Houses | plan, height, the shape of 5,709 roofs | the roof shape of the other 720, shown as the simplest one; the height of a few small buildings which a tree or a neighbour covers, and of the 34 houses finished after the survey, which have a plain grey roof |
+| Houses | plan, height, the shape of 5,941 roofs | the roof shape of the other 916, shown as the simplest one; the height of 461 mostly small buildings which a tree or a neighbour covers, and of the 34 houses finished after the survey, which have a plain grey roof |
 | Roofs and ground | the picture: aerial photo, 12.5 cm a pixel | |
-| Walls | the colour of 325 houses, seen where the photo leans | the colour of all the others: one and the same plaster |
+| Walls | the colour of 327 houses, seen where the photo leans | the colour of all the others: one and the same plaster |
 | Windows | the number of floors, from the height | their place on the wall; the viewer can hide them |
 | Roofs on posts | plan, height | where the posts stand |
+| Bridges | the edges and the height of the deck, the picture on it | five small bridges which trees cover; how thick a deck is, its sides, the walls under its ends and the ground below it, which leads straight from one side to the other. Railings and pillars are missing |
 | Trees | place, height, width, colour | their kind and the shape of the crown |
 | Well-known buildings | modelled by hand after photos, on their real plans | small details |
 
-The aerial photo was taken on 23 June 2024, a summer morning, so the cars and the tent on the square are only pictures on the ground. A house finished later stands on its plan from the register. 113 buildings which are still on the map but no longer stood that day were left out.
+The aerial photo was taken on 23 June 2024, a summer morning, so the cars and the tent on the square are only pictures on the ground. A house finished later stands on its plan from the register. 127 buildings which are still on the map but no longer stood that day were left out.
 
 ### The places
 
@@ -72,6 +74,8 @@ The prayer house in `parnik` was modelled after the architect's visualisations b
 There are no interiors yet. They will come once they can be made from photos of the real rooms. Do you have some of your own and want to share them? Open an issue.
 
 The models are simplified. Do not use them for surveying, building or navigation.
+
+The new footbridge over the station, built in 2026, is missing: the survey and the photo are older, and we do not know how high and wide it is. Of other bridges only those which rise at least 1.1 m over what is under them are here.
 
 The villages Kozlov, Skuhrov and Svinná, which belong to the town but lie apart from it, are not here yet; you see them only on the photo of the country around.
 
@@ -103,7 +107,7 @@ To build the town again after a change of the data you need also Python 3.11 or 
 
 ```sh
 python3 -m venv .venv && .venv/bin/pip install -r bake/requirements.txt
-npm run today     # what stands today: storeys, dates and missing houses from the register, heights and roofs from the surface of 2024
+npm run today     # what stands today: storeys, dates and missing houses from the register, heights, roofs and bridges from the surface of 2024
 npm run photo     # downloads the aerial photo (about 90 pictures) and measures colours in it
 npm run land      # the ground without the houses, the country around, trees
 npm run bake      # houses and the buildings modelled by hand
@@ -135,7 +139,7 @@ npx @gltf-transform/cli png plain.glb plain.glb --formats "*"
 | What | Licence |
 |---|---|
 | Models in `assets/` and pictures in `previews/` | [CC BY 4.0](LICENSE), © Tomáš Kalina |
-| Data: `map/town.json`, `map/trees.json`, `assets/world.json`, `assets/<zone>/world.json`, `assets/worldmap.json` | [ODbL 1.0](LICENSE-DATA) |
+| Data: `map/town.json`, `map/trees.json`, `map/bridges.json`, `assets/world.json`, `assets/<zone>/world.json`, `assets/worldmap.json` | [ODbL 1.0](LICENSE-DATA) |
 | The built town in `web/public/town/` | its data in `.json` files [ODbL 1.0](LICENSE-DATA), its models and pictures [CC BY 4.0](LICENSE) |
 | `map/ground.i16`, `map/ground.json`, `map/looks.json`, `map/lean.json`, `map/register.json`, `map/surface.json`, `map/crowns.json` | [CC BY 4.0](LICENSE), from ČÚZK data |
 | Scripts: `map/*.py`, `bake/`, `web/`, `check/` | [MIT](LICENSE-CODE) |
@@ -151,7 +155,7 @@ If you change the map data and share the result, share it under the ODbL too.
 - **Map data:** © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), available under the Open Database License. Houses, streets, places and footprints come from there.
 - **Terrain and building heights:** [ČÚZK](https://www.cuzk.gov.cz/), data downloaded in 2026, digital models DMR 5G, DMP 1G and DMP OK, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changed: cut out, resampled, smoothed and moved to a local frame.
 - **Buildings missing in OpenStreetMap, storeys and dates:** the register RÚIAN and the map ZABAGED, [ČÚZK](https://www.cuzk.gov.cz/), 2027, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changed: moved to a local frame, joined with the houses of OpenStreetMap.
-- **Aerial photo** in the viewer and in `previews/`: Ortofoto ČR, © [ČÚZK](https://www.cuzk.gov.cz/), 2027, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changed: turned to the local frame, cut into squares, houses painted out of the ground, laid on the roofs, colours balanced.
+- **Aerial photo** in the viewer and in `previews/`: Ortofoto ČR, © [ČÚZK](https://www.cuzk.gov.cz/), 2027, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changed: turned to the local frame, cut into squares, houses and bridges painted out of the ground, laid on the roofs, colours balanced.
 - **Textures:** [Poly Haven](https://polyhaven.com/), CC0. Two were recoloured.
 - **References:** photos on [Wikimedia Commons](https://commons.wikimedia.org/), the [Heritage Catalogue of the National Heritage Institute](https://pamatkovykatalog.cz/), and the architects' photos of the town museum (KIP). None of the photos is included here.
 
@@ -163,7 +167,7 @@ Does a house look wrong? Open an issue with its address and, if you can, your ow
 
 ## Česky
 
-Skutečná Česká Třebová ve 3D: celé město i s Parníkem a Lhotkou, asi 6 400 domů a přístřešků, ulice, stromy i kopce okolo a prohlížeč, ve kterém se dá nad městem létat a chodit po něm.
+Skutečná Česká Třebová ve 3D: celé město i s Parníkem a Lhotkou, asi 6 850 domů, kůlen a přístřešků, ulice, mosty, stromy i kopce okolo a prohlížeč, ve kterém se dá nad městem létat a chodit po něm.
 
 **Patří sem jen to, co je skutečné.** Domy stojí na svých půdorysech, výšky a střechy změřil laser a letecké snímky a na střechách i na zemi leží letecká fotka města z 23. června 2024. Kde data chybí, je vidět jen prostý náznak a tlačítko „Co je skutečné“ ho obarví fialově. Podzemí, vymyšlené hospody a další věci vymyšlené pro hru tu nejsou.
 
@@ -171,6 +175,6 @@ Město si odtud berou dvě hry, Heroes of Třebová a World of Třebová.
 
 - **Co s nimi můžete dělat:** používat je, upravovat a šířit, i ve škole nebo v komerčním projektu. Stačí uvést autora a zdroje dat podle části [Licence](#licence). Upravená mapová data šiřte dál pod stejnou licencí ODbL.
 - **Co zmizelo:** do verze 0.2 měly modely i lampy postavené odhadem a Nové náměstí podle studie přestavby. Nic z toho v Třebové nestojí, a tak to tu už není.
-- **Co tu chybí:** sochy Sbratření a Sen, protože je ještě chrání autorské právo, a podrobnosti soukromých domů. Chybí také interiéry. Přibudou, až je půjde udělat podle fotek skutečných místností.
-- **Co je odhad:** barva stěn u většiny domů, místo oken na stěně a druh stromů. Podrobně to říká tabulka [What is measured and what is a guess](#what-is-measured-and-what-is-a-guess).
+- **Co tu chybí:** nová lávka nad nádražím z roku 2026, protože její výšku a šířku neznáme, sochy Sbratření a Sen, protože je ještě chrání autorské právo, a podrobnosti soukromých domů. Chybí také interiéry. Přibudou, až je půjde udělat podle fotek skutečných místností.
+- **Co je odhad:** barva stěn u většiny domů, místo oken na stěně, boky a opěry mostů a druh stromů. Podrobně to říká tabulka [What is measured and what is a guess](#what-is-measured-and-what-is-a-guess).
 - **Když něco nesedí:** založte issue s adresou domu a nejlépe s vlastní fotkou.

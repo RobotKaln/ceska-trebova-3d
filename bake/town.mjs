@@ -2,19 +2,22 @@
  * Bakes the houses of the whole town: map/ and the photo in cache/ -> web/public/town/.
  *   node bake/town.mjs [i,j …]       only these squares
  * One file for each square of 128 m with its roofs (the photo laid on them), walls and sketched windows, and houses/far.glb
- * with all houses as one sees them from afar: only walls and roofs in one colour, lit already, a node for each square.
+ * with all houses as one sees them from afar: only walls and roofs in one colour, lit already, a node for each square. The bridges
+ * (map/bridges.json) lie in the same files, their decks among the roofs; bridges.json says where one can stand on them.
  */
 import fs from 'node:fs'
 import path from 'node:path'
 import { BOX, OUT, SQUARES, TILE, address, eave, ground, inTown, leanAt, looks, middle, round, tileOf, town, who } from './map.mjs'
 import { PLAIN, house } from './houses.mjs'
 import { bin, face, write } from './glb.mjs'
-import { picture } from './picture.mjs'
+import { CONCRETE, THICK, bridge, bridges, cuts, hidden, middleOf } from './bridges.mjs'
+import { colourAt, picture } from './picture.mjs'
 import { BEHIND, HANDMADE, behind } from './places.list.mjs'
 
 const only = process.argv.slice(2), t0 = Date.now(), squares = new Map(), cards = []
 const linear = (hex) => [1, 3, 5].map((i) => (Number.parseInt(hex.slice(i, i + 2), 16) / 255) ** 2.2)
 town.houses.forEach((h, n) => { const m = middle(h.pts); if (!inTown(...m)) return; const k = tileOf(...m).join(); if (!squares.has(k)) squares.set(k, []); squares.get(k).push(n) })
+const spans = new Map(); for (const b of bridges) { const k = tileOf(...middleOf(b)).join(); if (!squares.has(k)) squares.set(k, []); if (!spans.has(k)) spans.set(k, []); spans.get(k).push(b) }
 
 // ---- the cards of the houses, the streets and the places one can look for ----
 town.houses.forEach((h, n) => {
@@ -35,6 +38,12 @@ for (const { tags, at, pts } of [...town.points, ...town.houses, ...town.areas])
 }
 if (!only.length) {
   fs.mkdirSync(OUT, { recursive: true }); fs.writeFileSync(path.join(OUT, 'houses.json'), JSON.stringify(cards))
+  // for each bridge how wide it is, how long it is between the banks, how high over what is under it, and the cuts of its deck: [the left edge x, y, height, the right edge x, y, height, 1 where the piece which begins here is open below]
+  fs.writeFileSync(path.join(OUT, 'bridges.json'), JSON.stringify(bridges.map((b) => {
+    const c = cuts(b), m = (q) => q.left.map((v, k) => (v + q.right[k]) / 2), flat = (a, e) => Math.hypot(a[0] - e[0], a[1] - e[1]), open = c.filter((q, i) => q.open || c[i - 1]?.open), on = m(open.at(-1)).map((v, k) => v - m(open[0])[k]), l = Math.hypot(on[0], on[1])
+    const wide = Math.abs((b.left[0][0] - b.right[0][0]) * on[1] - (b.left[0][1] - b.right[0][1]) * on[0]) / l, high = Math.max(...Array.from({ length: 21 }, (_, i) => { const p = m(open[0]).map((v, k) => v + (on[k] * i) / 20); return p[2] - ground(p[0], p[1]) }))
+    return { id: b.id, for: b.for, guess: b.guess ?? 0, hidden: hidden(b) ? 1 : 0, wide: round(wide, 10), long: Math.round(l), high: round(high, 10), thick: THICK[b.for], cuts: c.map((q) => [...q.left, ...q.right].map((v) => round(v)).concat(q.open ? 1 : 0)) }
+  })))
   fs.writeFileSync(path.join(OUT, 'names.json'), JSON.stringify({ streets: [...streets].map(([name, lines]) => ({ name, lines: lines.map((l) => l.flat().map((v) => Math.round(v))) })), places: [...places].map(([name, at]) => ({ name, at })) }))
 }
 
@@ -58,6 +67,12 @@ for (const [key, list] of squares) {
     })
     if (got) built++
   }
+  // the photo shows a deck where it is: it does not lean like the houses
+  for (const b of spans.get(key) ?? []) bridge(b, ground, (kind, pts, dir, colour) => {
+    if (kind === 'wall') return face(parts.wall, pts, dir, null, colour.map((c) => [...c, 0.5]))
+    const q = pts.map(([x, y]) => [x, y]); rings.push(q); if (hidden(b)) unseen.push(q); for (const [x, y] of q) { box[0] = Math.min(box[0], x); box[1] = Math.min(box[1], y); box[2] = Math.max(box[2], x); box[3] = Math.max(box[3], y) }
+    face(parts.roof, pts, dir, q, pts.map(() => [1, 1, 1, b.guess ? 0.5 : 1]))
+  })
   if (!parts.roof.p.length) continue
   const b = [box[0] - 0.5, box[1] - 0.5, box[2] + 0.5, box[3] + 0.5], uv = parts.roof.uv
   for (let k = 0; k < uv.length; k += 2) { uv[k] = (uv[k] - b[0]) / (b[2] - b[0]); uv[k + 1] = (b[3] - uv[k + 1]) / (b[3] - b[1]) }
@@ -81,6 +96,7 @@ async function fromAfar() {
         const c = kind === 'roof' ? roof.map((q) => q * (0.78 + 0.34 * sun)) : wall.map((q, k) => q * (0.39 + 0.637 * sun * [1, 0.88, 0.72][k])); face(b, pts, dir, null, pts.map(() => [...c, kind === 'roof' ? sure : known]))
       }, true)
     }
+    for (const s of spans.get(key) ?? []) { const deck = develop(hidden(s) ? linear('#8f8b86') : await colourAt(...middleOf(s))); bridge(s, ground, (kind, pts, dir) => face(b, pts, dir, null, pts.map(() => (kind === 'roof' ? [...deck, s.guess ? 0.5 : 1] : [...CONCRETE.map((v) => v * 0.6), 0.5])))) }
     b.n = []; if (b.p.length) parts[key.replace(',', '_')] = b
   }
   const made = await write(path.join(OUT, 'houses/far.glb'), parts, [0, 0]); console.log(`from afar: ${made.count} triangles, ${(made.bytes / 1e6).toFixed(1)} MB`)

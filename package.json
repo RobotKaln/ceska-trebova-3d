@@ -1,11 +1,11 @@
 {
   "name": "ceska-trebova-3d",
-  "version": "0.4.2",
+  "version": "0.5.0",
   "private": true,
   "type": "module",
   "description": "The real Česká Třebová in 3D: data, models and a viewer for the browser",
   "scripts": {
-    "today": ".venv/bin/python map/register.py && .venv/bin/python map/surface.py",
+    "today": ".venv/bin/python map/register.py && .venv/bin/python map/surface.py && .venv/bin/python map/bridges.py",
     "photo": ".venv/bin/python bake/photo.py && .venv/bin/python bake/lean.py && .venv/bin/python bake/looks.py",
     "land": ".venv/bin/python bake/ground.py && .venv/bin/python bake/land.py",
     "bake": "node bake/town.mjs && node bake/places.mjs",

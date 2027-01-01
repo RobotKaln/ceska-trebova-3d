@@ -29,6 +29,8 @@ for (const h of town.houses) {
   if (HANDMADE.has(h.id) || h.fine || h.unseen || !(h.h > most) || sizeOf(h.pts) > 48 || !(looks[h.id]?.leaves || h.h > 2.2 * h.hm || (garage && h.hm <= 4) || (!h.roof && h.h > 7 && h.h > 1.3 * h.hm))) continue
   h.h = h.hm >= 2.2 && h.hm <= most - 0.5 ? h.hm : 2.8; h.hm = h.h; h.roof = null; h.guessed = true
 }
+// ---- nobody could measure it, for trees stand over it: as high as its storeys in the register, or as a shed ----
+for (const h of town.houses) if (!h.h && !HANDMADE.has(h.id)) { const n = Number.parseInt(h.tags['building:levels'], 10) || 0; h.h = h.hm = n > 1 ? 0.6 + 3.2 * n : 2.8; h.roof = null; h.guessed = true }
 
 const extent = read('map/extent.json')
 export const TILE = extent.tile, BOX = { x0: extent.x0, y0: extent.y0, x1: extent.x1, y1: extent.y1 }, SQUARES = extent.squares, mine = new Set(SQUARES.map((s) => s.join()))

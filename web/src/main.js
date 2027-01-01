@@ -29,15 +29,22 @@ function fly(dt) {
 }
 
 // ---- walking ----
-const me = { x: 0, y: 0, yaw: 0, pitch: 0 }, keys = new Set(), stick = { x: 0, y: 0 }
-function setWalking(on, at) {
+const me = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, on: null }, keys = new Set(), stick = { x: 0, y: 0 }
+/** where the feet are at a place when one comes from the height `z`, `on` a bridge or not: on the ground, on a bridge, or nowhere, for a bank or a railing is in the way */
+function floor(x, y, z, on) {
+  const g = world.ground(x, y), d = world.bridges.at(x, y)
+  if (!d) return on && z - g > 1.2 ? null : { z: g, on: null }
+  if (z > d.z - 1.2) return { z: Math.max(d.z, g), on: d.bridge }
+  return d.open && d.under - g > 1.9 ? { z: g, on: null } : null
+}
+function setWalking(on, at, below) {
   if (on === walking) return
   walking = on; controls.enabled = !on; flight = null; document.body.classList.toggle('walking', on); $('walk').ariaPressed = on; $('fly').ariaPressed = !on; $('stick').hidden = !(on && touch); $('street').hidden = true
   camera.near = on ? 0.15 : 2; camera.fov = on ? 65 : 50; camera.updateProjectionMatrix(); dirty = true
   if (on) {
-    const d = controls.target.clone().sub(camera.position); me.yaw = Math.atan2(d.x, -d.z); me.pitch = 0; [me.x, me.y] = free(...(at ?? [controls.target.x, -controls.target.z]))
+    const d = controls.target.clone().sub(camera.position); me.yaw = Math.atan2(d.x, -d.z); me.pitch = 0; [me.x, me.y] = free(...(at ?? [controls.target.x, -controls.target.z])); ({ z: me.z, on: me.on } = (below && floor(me.x, me.y, -Infinity)) || floor(me.x, me.y, Infinity))
     show(null); hint(touch ? 'Chodíte kolečkem vlevo, rozhlížíte se tažením.' : 'Chodíte klávesami W A S D nebo šipkami, rozhlížíte se tažením myši. Shift přidá.')
-  } else { const z = world.ground(me.x, me.y), f = new THREE.Vector3(Math.sin(me.yaw), 0, -Math.cos(me.yaw)); controls.target.set(me.x, z + 2, -me.y); camera.position.copy(controls.target).addScaledVector(f, -60); camera.position.y += 45; controls.update() }
+  } else { const z = me.z, f = new THREE.Vector3(Math.sin(me.yaw), 0, -Math.cos(me.yaw)); controls.target.set(me.x, z + 2, -me.y); camera.position.copy(controls.target).addScaledVector(f, -60); camera.position.y += 45; controls.update() }
 }
 /** the nearest place where no house stands */
 function free(x, y) { for (let r = 0; r < 60; r += 1) for (let a = 0; a < 16; a++) { const p = [x + r * Math.cos((a * Math.PI) / 8), y + r * Math.sin((a * Math.PI) / 8)]; if (!world.houses.at(...p, 0.6, true)) return p } return [x, y] }
@@ -48,10 +55,10 @@ function walk(dt) {
   if (l > 0.02) {
     const v = (k('ShiftLeft', 'ShiftRight') ? 14 : 4.2) * Math.min(dt, 60) / 1000, dx = (Math.sin(me.yaw) * f + Math.cos(me.yaw) * s) * v, dy = (Math.cos(me.yaw) * f - Math.sin(me.yaw) * s) * v
     // along a wall one slides
-    if (!world.houses.at(me.x + dx, me.y + dy, 0.45, true)) { me.x += dx; me.y += dy } else if (!world.houses.at(me.x + dx, me.y, 0.45, true)) me.x += dx; else if (!world.houses.at(me.x, me.y + dy, 0.45, true)) me.y += dy
+    for (const [x, y] of [[me.x + dx, me.y + dy], [me.x + dx, me.y], [me.x, me.y + dy]]) { const q = !world.houses.at(x, y, 0.45, true) && floor(x, y, me.z, me.on); if (q) { Object.assign(me, { x, y }, q); break } }
     dirty = true
   }
-  camera.position.set(me.x, world.ground(me.x, me.y) + 1.7, -me.y); camera.rotation.set(me.pitch, -me.yaw, 0, 'YXZ'); if (k('ArrowRight', 'ArrowLeft')) dirty = true
+  camera.position.set(me.x, me.z + 1.7, -me.y); camera.rotation.set(me.pitch, -me.yaw, 0, 'YXZ'); if (k('ArrowRight', 'ArrowLeft')) dirty = true
   if ((passed += dt) > 400) { passed = 0; const n = street(me.x, me.y, 14); $('street').hidden = !n; if (n && $('street').textContent !== n) $('street').textContent = n }
 }
 function street(x, y, far) { let best = null; for (const s of world.names.streets) for (const l of s.lines) for (let i = 0; i + 3 < l.length; i += 2) { const dx = l[i + 2] - l[i], dy = l[i + 3] - l[i + 1], t = Math.min(1, Math.max(0, ((x - l[i]) * dx + (y - l[i + 1]) * dy) / (dx * dx + dy * dy || 1))), d = Math.hypot(l[i] + dx * t - x, l[i + 1] + dy * t - y); if (d < far) { far = d; best = s.name } } return best }
@@ -73,6 +80,7 @@ function ask(px, py) {
   for (let t = 1, step; t < 4500; t += step) {
     const x = o.x + d.x * t, y = -(o.z + d.z * t), h = o.y + d.y * t; step = Math.max(0.3, Math.min(6, t * 0.004)); const g = world.ground(x, y)
     if (h > g + 62) { step = Math.max(step, (h - g - 60) * 0.5); continue }
+    const over = world.bridges.at(x, y); if (over && h < over.z + 0.2 && h > over.under - step) return showBridge(over.bridge)
     const at = world.houses.at(x, y, 0.3); if (at && h < at.base + (at.high ?? 4) + 0.3) return show(at)
     if (h < g) return show(null)
   }
@@ -80,6 +88,12 @@ function ask(px, py) {
 }
 const glow = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: '#ffb03b', transparent: true, opacity: 0.42, depthWrite: false, side: THREE.DoubleSide })); scene.add(glow); glow.visible = false
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`)
+const metres = (v) => `${String(v).replace('.', ',')} m`
+function showBridge(b) {
+  show(null); chosen = b; glow.visible = true; const s = new THREE.Shape(); for (let i = 0; i < b.pts.length; i += 2) s[i ? 'lineTo' : 'moveTo'](b.pts[i], b.pts[i + 1]); glow.geometry.dispose(); glow.geometry = new THREE.ExtrudeGeometry(s, { depth: b.top - b.low + b.thick + 0.5, bevelEnabled: false }).rotateX(-Math.PI / 2); glow.position.y = b.low - b.thick - 0.1
+  const road = street(...b.at, 30), rows = [['Nad zemí', b.guess ? `<span class="guess">asi ${metres(b.high)}, most zakrývají stromy</span>` : `nejvýš ${metres(b.high)}, změřené z letadla`], ['Délka', `asi ${b.long} m mezi břehy`], ['Šířka', b.guess ? '<span class="guess">odhadnutá</span>' : metres(b.wide)], ['Povrch', b.hidden ? '<span class="guess">na fotce není vidět</span>' : 'skutečná fotka'], ['Boky a opěry', '<span class="guess">jen náčrt, zábradlí a pilíře chybějí</span>']]
+  $('card').innerHTML = `<button class="close" aria-label="Zavřít">×</button><h2>${{ foot: 'Lávka', road: 'Most', rail: 'Železniční most' }[b.for]}</h2>${road ? `<p>u ulice ${esc(road)}</p>` : ''}<dl>${rows.map(([a, c]) => `<dt>${a}</dt><dd>${c}</dd>`).join('')}</dl>`; $('card').hidden = false; $('card').querySelector('.close').onclick = () => show(null)
+}
 function show(h) {
   chosen = h; glow.visible = !!h; dirty = true; $('card').hidden = !h; if (!h) return
   const s = new THREE.Shape(); for (let i = 0; i < h.pts.length; i += 2) s[i ? 'lineTo' : 'moveTo'](h.pts[i], h.pts[i + 1]); glow.geometry.dispose(); glow.geometry = new THREE.ExtrudeGeometry(s, { depth: (h.high ?? 3) + 1.2, bevelEnabled: false }).rotateX(-Math.PI / 2); glow.position.y = h.base - 0.4
@@ -114,11 +128,11 @@ const signs = SIGNS.map(([name, x, y, h]) => { const el = document.createElement
 function label() { for (const s of signs) { const far = camera.position.distanceTo(s.p); v.copy(s.p).project(camera); const seen = !walking && v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1 && far < 2600 && far > 60; s.el.hidden = !seen; if (seen) { s.w ||= s.el.offsetWidth; s.el.style.transform = `translate(${Math.round(((v.x + 1) / 2) * innerWidth - s.w / 2)}px, ${Math.round(((1 - v.y) / 2) * innerHeight - 38)}px)` } } }
 
 // ---- the address remembers the view ----
-let noted = 0; const note = () => { const p = camera.position, t = walking ? null : controls.target, f = (n) => Math.round(n); history.replaceState(null, '', walking ? `#chuze=${f(me.x)},${f(me.y)},${f((me.yaw * 180) / Math.PI)}` : `#pohled=${[p.x, -p.z, p.y, t.x, -t.z].map(f).join(',')}`) }
+let noted = 0; const note = () => { const p = camera.position, t = walking ? null : controls.target, f = (n) => Math.round(n); history.replaceState(null, '', walking ? `#chuze=${f(me.x)},${f(me.y)},${f((me.yaw * 180) / Math.PI)}${!me.on && world.bridges.at(me.x, me.y) ? ',1' : ''}` : `#pohled=${[p.x, -p.z, p.y, t.x, -t.z].map(f).join(',')}`) }
 function arrive() {
   const [, kind, list] = /^#(pohled|chuze)=([-\d.,]+)$/.exec(location.hash) ?? [], n = list?.split(',').map(Number) ?? []
   if (kind === 'pohled' && n.length === 5 && n.every(Number.isFinite)) return go({ from: new THREE.Vector3(n[0], n[2], -n[1]), to: new THREE.Vector3(n[3], world.ground(n[3], n[4]) + 4, -n[4]) }, 0)
-  if (kind === 'chuze' && n.length === 3 && n.every(Number.isFinite)) { go(stand([n[0], n[1]], 100, 0), 0); setWalking(true, [n[0], n[1]]); me.yaw = (n[2] * Math.PI) / 180; return }
+  if (kind === 'chuze' && (n.length === 3 || n.length === 4) && n.every(Number.isFinite)) { go(stand([n[0], n[1]], 100, 0), 0); setWalking(true, [n[0], n[1]], n[3] === 1); me.yaw = (n[2] * Math.PI) / 180; return }
   go(stand([-150, -60], 1250, 15, 0.75), 0); go(stand(TOUR[0][1], innerWidth < innerHeight ? 260 : 210, 20), 2600)
 }
 
@@ -132,5 +146,5 @@ function frame(now) {
 }
 open(scene, (k) => { $('wait').querySelector('progress').value = k }).then((w) => {
   world = w; for (const s of signs) s.p.set(s.x, w.ground(s.x, s.y) + s.h, -s.y)
-  $('wait').remove(); arrive(); requestAnimationFrame((t) => { last = t; frame(t) }); window.town = { world, camera, controls, renderer, go, stand, setWalking, me, get still() { return !flight && !world.loading && world.ready } }
+  $('wait').remove(); arrive(); requestAnimationFrame((t) => { last = t; frame(t) }); window.town = { world, camera, controls, renderer, go, stand, setWalking, floor, ask, me, get still() { return !flight && !world.loading && world.ready } }
 }).catch((e) => { console.error(e); $('wait').innerHTML = '<b>Město se nepodařilo načíst.</b><span>Zkontrolujte připojení a načtěte stránku znovu. Model potřebuje prohlížeč z posledních dvou let.</span>' })

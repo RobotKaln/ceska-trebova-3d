@@ -36,7 +36,9 @@ def nodes(step):
     for i, j in tiles(): a, b = (i * TILE - X0) // step, (j * TILE - Y0) // step; m[b:b + n + 1, a:a + n + 1] = True
     return m
 def cut(ij):
-    i, j = ij; im = Image.open(f"{ROOT}/cache/ground/{i}_{j}.webp").convert("RGB"); im.save(f"{OUT}/ground/{i}_{j}.webp", quality=68, method=4); return im.resize((SIDE // WIDE,) * 2, Image.BOX)
+    i, j = ij; src, to = f"{ROOT}/cache/ground/{i}_{j}.webp", f"{OUT}/ground/{i}_{j}.webp"; im = Image.open(src).convert("RGB")
+    if not os.path.exists(to) or os.path.getmtime(to) <= os.path.getmtime(src): im.save(to, quality=68, method=4)      # what is newer than its source is done
+    return im.resize((SIDE // WIDE,) * 2, Image.BOX)
 def town():
     g = json.load(open(f"{ROOT}/map/ground.json")); z = np.fromfile(f"{ROOT}/map/ground.i16", "<i2").reshape(g["ny"], g["nx"]); s = g["step"]
     z = z[(Y0 - g["y0"]) // s:(Y1 - g["y0"]) // s + 1, (X0 - g["x0"]) // s:(X1 - g["x0"]) // s + 1]; m = nodes(s)
@@ -82,6 +84,7 @@ def crowns():
     rough = json.load(open(f"{ROOT}/map/crowns.json")); trees = sorted((t + [q] for t, q in zip(json.load(open(f"{ROOT}/map/trees.json")), rough) if (t[0] // TILE, t[1] // TILE) in SQUARES), key=lambda t: (t[0] // TILE, t[1] // TILE)); near = cKDTree(mid).query(np.array([t[:2] for t in trees], float))[1]
     # no tree grows through a house which the map of the trees did not know yet; where one was finished after the photo they had to make room
     late = [(np.array(h["pts"], float), 3.0 if "new" in h else 1.0) for h in town if "new" in h or h["id"][0] in "bz"]
+    late += [(np.array([q[:2] for q in b["left"] + b["right"][::-1]], float), 0.0) for b in json.load(open(f"{ROOT}/map/bridges.json"))]      # nor through the deck of a bridge
     def built(p): return any(within(r, p[None])[0] or outline(r, p) < room for r, room in late if (r.min(0) - 4 < p).all() and (r.max(0) + 4 > p).all())
     # nor on a track in use: what the laser saw there were wagons, and the masts beside them
     line = [a + (b - a) * np.linspace(0, 1, max(2, int(np.hypot(*(b - a)) * 2)))[:, None] for w in json.load(open(f"{ROOT}/map/town.json"))["rails"] if w["tags"].get("railway") == "rail" and not w["tags"].get("tunnel") for P in [np.array(w["pts"], float)] for a, b in zip(P, P[1:])]

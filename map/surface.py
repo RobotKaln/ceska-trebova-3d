@@ -17,6 +17,7 @@ PHOTO = "2024-06-23"
 # the photo shows their roof, though the surface says there is nothing (dug into a slope, or the plan lies aside) or the register that they came later
 SEEN = {"w307255452", "w62188593", "w485787162", "w1436741332", "w763081739", "w304969863", "w408265751", "w786906654", "w219050431", "w604121178", "w279713994",
         "w279713262", "b151799083", "w1594253044", "b151881669", "w1386048917", "w1455139325", "w1562748443"}
+YARDS = {"w622649465"}                     # a yard, not a building; the same list as in register.py
 town = json.load(open(os.path.join(HERE, "town.json"))); register = json.load(open(os.path.join(HERE, "register.json")))
 
 def within(r, x, y):
@@ -76,10 +77,14 @@ for n, at in enumerate(sorted({*blocks, *groves})):
     for h in blocks.get(at, []):
         r = np.array(h["pts"], float); x, y = np.meshgrid(np.arange(r[:, 0].min() + 0.25 - 1, r[:, 0].max() + 1, 0.5), np.arange(r[:, 1].min() + 0.25 - 1, r[:, 1].max() + 1, 0.5)); inn = within(r, x, y)
         if inn.sum() < 8: continue
+        for q in blocks[at]:                                                    # a smaller building inside the plan of this one, as a tower of a hall, is measured on its own
+            if q is h: continue
+            p = np.array(q["pts"], float)
+            if (p.min(0) < r.max(0)).all() and (p.max(0) > r.min(0)).all() and area(p) < 0.5 * area(r): m = inn & within(p, x, y); inn = inn & ~m if 0.05 * inn.sum() < m.sum() < 0.5 * inn.sum() else inn
         Z = top(x, y); up = (Z - land(x, y))[inn]; mid, high = float(np.median(up)), float(np.percentile(up, 95)); size, kind = area(r), h["tags"]["building"]
         core = inn & (rim(r, x, y) > 0.5) if inn.sum() > 40 else inn; rough = float(np.median(np.abs(Z - ndimage.uniform_filter(Z, 5))[core])) if core.any() else 9   # a roof is made of planes, a crown is not
         done = max((register.get(h["id"]) or [0, "", 0])[1], h["tags"].get("start_date", "")); o = every[h["id"]] = {"mid": mid, "high": high, "rough": rough, "size": size}
-        if kind in ("ruins", "no"): out[h["id"]] = {"gone": 1}; continue
+        if kind in ("ruins", "no") or h["id"] in YARDS: out[h["id"]] = {"gone": 1}; continue
         if kind == "roof":                                                      # a roof on posts: where it lies, as a lid, a slope or a ridge
             if mid < 1.5: out[h["id"]] = {"gone": 1}; continue
             core = inn & (rim(r, x, y) > 0.5) if inn.sum() > 40 else inn; new, off, _ = simplest(r, x[core], y[core], Z[core])

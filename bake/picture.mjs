@@ -8,6 +8,12 @@ import { ROOT, TILE, round } from './map.mjs'
 sharp.concurrency(2); sharp.cache(false)
 const K = 8                                                    // pixels a metre
 
+/** the mean colour of the photo on a square of 3 m around a place, linear */
+export async function colourAt(x, y) {
+  const i = Math.floor(x / TILE), j = Math.floor(y / TILE), side = TILE * K, n = 3 * K, put = (v) => Math.min(side - n, Math.max(0, Math.round(v - n / 2)))
+  const { channels } = await sharp(await sharp(path.join(ROOT, `cache/photo/${i}_${j}.webp`)).extract({ left: put((x - i * TILE) * K), top: put(((j + 1) * TILE - y) * K), width: n, height: n }).toBuffer()).stats()
+  return channels.slice(0, 3).map((c) => (c.mean / 255) ** 2.2)
+}
 /** the piece of the photo which covers the roofs of a square; what is not a roof is left grey, so that the file stays small; so are
  * the roofs the photo has not seen yet */
 export async function picture([x0, y0, x1, y1], rings, unseen = []) {

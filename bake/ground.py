@@ -3,7 +3,8 @@
     .venv/bin/python bake/ground.py
 
 Everything a house covers on the photo is filled from the ground around it. Writes cache/ground/<i>_<j>.webp, the same
-squares as cache/photo; a square where nothing changed since the last time is left as it is. Changed against the photo of ČÚZK: the houses taken out and filled in.
+squares as cache/photo; a square where nothing changed since the last time is left as it is. Under the deck of a bridge, where the photo shows
+only the bridge, lies what it shows on both sides of the deck, darker for the shade. Changed against the photo of ČÚZK: the houses taken out and filled in.
 """
 import hashlib, json, os
 from concurrent.futures import ProcessPoolExecutor
@@ -38,10 +39,25 @@ def fill(im, hole):
         up = np.asarray([np.asarray(Image.fromarray(full[..., q]).resize(w.shape[::-1], Image.BILINEAR)) for q in range(3)]).transpose(1, 2, 0)
         full = c + up * (1 - w)[..., None]
     return full
+def seen(P):
+    """the photo at the places P (…, 2)"""
+    q = P.reshape(-1, 2); out = np.zeros((len(q), 3), np.float32); ij = np.floor(q / TILE).astype(int)
+    for i, j in np.unique(ij, axis=0):
+        f = f"{ROOT}/cache/photo/{i}_{j}.webp"; m = (ij == (i, j)).all(1)
+        if os.path.exists(f): a = np.asarray(Image.open(f).convert("RGB")); out[m] = a[np.clip((((j + 1) * TILE - q[m, 1]) * K).astype(int), 0, TILE * K - 1), np.clip(((q[m, 0] - i * TILE) * K).astype(int), 0, TILE * K - 1)]
+    return out.reshape(*P.shape[:-1], 3)
+def passage(a, deck, x0, y1):
+    """lay the ground under a deck into the picture `a`, whose corner is at x0, y1"""
+    L, R = deck[0], deck[1]; k = np.linspace(0, 1, len(L)); t = np.linspace(0, 1, int(np.hypot(*(L[-1] - L[0])) * 2 * K)); l, r = (np.c_[np.interp(t, k, e[:, 0]), np.interp(t, k, e[:, 1])] for e in (L, R)); w = np.hypot(*(l - r).T)[:, None]; v = (l - r) / w
+    o = np.linspace(0.8, 2.2, 8)[:, None, None]; cl, cr = seen(l + v * o).mean(0), seen(r - v * o).mean(0); u = np.linspace(0, 1, int(w.max() * 2 * K)); P = r[:, None] + (l - r)[:, None] * u[None, :, None]; c = (cr[:, None] + (cl - cr)[:, None] * u[None, :, None]) * 0.72
+    x, y = ((P[..., 0] - x0) * K).astype(int), ((y1 - P[..., 1]) * K).astype(int); m = (x >= 0) & (y >= 0) & (x < a.shape[1]) & (y < a.shape[0]); a[y[m], x[m]] = c[m]
 def near(i, j):
     """the sweeps which touch a square with its surroundings"""
     x0, y0, x1, y1 = i * TILE - EDGE, j * TILE - EDGE, (i + 1) * TILE + EDGE, (j + 1) * TILE + EDGE; return np.nonzero((BOX[:, 2] > x0) & (BOX[:, 0] < x1) & (BOX[:, 3] > y0) & (BOX[:, 1] < y1))[0]
-def key(ij): return hashlib.md5(b"".join(np.round(SWEEPS[a], 2).tobytes() for a in near(*ij))).hexdigest()
+def under(i, j):
+    """the decks of the bridges over a square with its surroundings"""
+    return [d for d in DECKS for p in [np.concatenate(d)] if (p.max(0) > (i * TILE - EDGE, j * TILE - EDGE)).all() and (p.min(0) < ((i + 1) * TILE + EDGE, (j + 1) * TILE + EDGE)).all()]
+def key(ij): return hashlib.md5(b"".join(np.round(SWEEPS[a], 2).tobytes() for a in near(*ij)) + b"".join(np.round(q, 2).tobytes() for d in under(*ij) for q in d)).hexdigest()
 def one(ij):
     i, j = ij; n = (TILE + 2 * EDGE) * K; x0, y1 = i * TILE - EDGE, (j + 1) * TILE + EDGE; im = Image.new("RGB", (n, n)); known = Image.new("L", (n, n))
     for a in (-1, 0, 1):
@@ -53,8 +69,11 @@ def one(ij):
             p = SWEEPS[a]; q = [((x - x0) * K, (y1 - y) * K) for x, y in p]; d.polygon(q, fill=255); d.line(q + q[:1], fill=255, width=11)      # the eaves stand out
     hole = (np.asarray(m) > 0) | (np.asarray(known) == 0); a = np.asarray(im, np.float32)
     if (np.asarray(m) > 0).any(): a = fill(a, hole)
+    a = np.array(a)
+    for d in under(i, j): passage(a, d, x0, y1)
     e = EDGE * K; Image.fromarray(a[e:-e, e:-e].clip(0, 255).astype(np.uint8)).save(f"{OUT}/{i}_{j}.webp", quality=80, method=4)
 
+DECKS = [[np.array(b[k], float)[:, :2] for k in ("left", "right")] for b in json.load(open(f"{ROOT}/map/bridges.json"))]
 SWEEPS = [np.array(p) for p in sweeps()]; BOX = np.array([[*p.min(0), *p.max(0)] for p in SWEEPS])
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)

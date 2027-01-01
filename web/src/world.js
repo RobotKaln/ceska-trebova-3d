@@ -61,8 +61,8 @@ export async function open(scene, progress) {
 
   const info = await json('squares.json'), BOX = info.box, cols = (BOX.x1 - BOX.x0) / 2 + 1, rows = (BOX.y1 - BOX.y0) / 2 + 1, mine = new Set(info.land.map(([i, j]) => key(i, j)))
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
-  let done = 0; const step = (p) => p.then((v) => { progress(++done / 8); return v })
-  const [z, far, country, distant, places, trees, houses, names] = await Promise.all([heights('ground', cols, rows, 0.01), heights('around', 513, 513, 0.1), picture('around.webp', 4096), loader.loadAsync(url('houses/far.glb')), json('places.json'), json('trees.json'), json('houses.json'), json('names.json')].map(step))
+  let done = 0; const step = (p) => p.then((v) => { progress(++done / 9); return v })
+  const [z, far, country, distant, places, trees, houses, names, bridges] = await Promise.all([heights('ground', cols, rows, 0.01), heights('around', 513, 513, 0.1), picture('around.webp', 4096), loader.loadAsync(url('houses/far.glb')), json('places.json'), json('trees.json'), json('houses.json'), json('names.json'), json('bridges.json')].map(step))
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), bilinear = (a, w, h, gx, gy) => { gx = clamp(gx, 0, w - 1.001); gy = clamp(gy, 0, h - 1.001); const i = Math.floor(gx), j = Math.floor(gy), u = gx - i, v = gy - j, k = j * w + i; return (a[k] * (1 - u) + a[k + 1] * u) * (1 - v) + (a[k + w] * (1 - u) + a[k + w + 1] * u) * v }
   const inTown = (x, y) => mine.has(key(Math.floor(x / TILE), Math.floor(y / TILE)))
   /** height of the ground at [east, north] */
@@ -154,7 +154,7 @@ export async function open(scene, progress) {
       else if (want < l.level && l.d > (l.level > 1 ? 380 : 800)) { scene.remove(l.near); l.near.geometry.dispose(); l.near.material.map.dispose(); l.near.material.dispose(); l.near = null; l.level = 0; l.sheet.land.show(key(l.i, l.j), true); state.dirty = true }
     }
   }
-  const state = { ground, houses: lay(houses), names, town, marks, update, dirty: true, get loading() { return running }, get ready() { return [...blocks.filter((b) => b.always || b.d < IN), ...places].every((o) => o.group || o.fails > 2) && [...sheets.values()].every((s) => s.done || s.fails > 2) }, honest(on) { honest.value = on ? 1 : 0; state.dirty = true } }
+  const state = { ground, houses: lay(houses), bridges: decks(bridges), names, town, marks, update, dirty: true, get loading() { return running }, get ready() { return [...blocks.filter((b) => b.always || b.d < IN), ...places].every((o) => o.group || o.fails > 2) && [...sheets.values()].every((s) => s.done || s.fails > 2) }, honest(on) { honest.value = on ? 1 : 0; state.dirty = true } }
   return state
 }
 
@@ -200,6 +200,27 @@ function plant(trees, ground, scene) {
     crowns.computeBoundingSphere(); stems.computeBoundingSphere(); g.add(crowns, stems); g.userData = { x: (i + 0.5) * 256, y: (j + 0.5) * 256, detail(k) { crowns.geometry = shapes[k]; stems.visible = k > 0 } }; scene.add(g); groves.push(g)
   }
   return groves
+}
+
+/** the decks of the bridges, so that one can ask whether one leads over a place and how high */
+function decks(bridges) {
+  for (const b of bridges) {
+    const xs = b.cuts.flatMap((c) => [c[0], c[3]]), ys = b.cuts.flatMap((c) => [c[1], c[4]]); b.box = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]; b.at = [(b.box[0] + b.box[2]) / 2, (b.box[1] + b.box[3]) / 2]
+    b.pts = [...b.cuts.flatMap((c) => [c[0], c[1]]), ...b.cuts.toReversed().flatMap((c) => [c[3], c[4]])]; b.low = Math.min(...b.cuts.flatMap((c) => [c[2], c[5]])); b.top = Math.max(...b.cuts.flatMap((c) => [c[2], c[5]]))
+  }
+  /** height of the triangle a, b, c over a place, or null beside it */
+  const over = (x, y, a, b, c) => { const d = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1]), u = ((b[1] - c[1]) * (x - c[0]) + (c[0] - b[0]) * (y - c[1])) / d, v = ((c[1] - a[1]) * (x - c[0]) + (a[0] - c[0]) * (y - c[1])) / d; return u < -1e-6 || v < -1e-6 || u + v > 1 + 1e-6 ? null : a[2] * u + b[2] * v + c[2] * (1 - u - v) }
+  return {
+    all: bridges,
+    /** the deck over a place: { bridge, z: its surface, under: its lower side, open: can one pass under it here? } */
+    at(x, y) {
+      for (const b of bridges) {
+        if (x < b.box[0] || x > b.box[2] || y < b.box[1] || y > b.box[3]) continue
+        for (let i = 0; i + 1 < b.cuts.length; i++) { const p = b.cuts[i], q = b.cuts[i + 1], l = p.slice(0, 3), r = p.slice(3, 6), m = q.slice(0, 3), n = q.slice(3, 6), z = over(x, y, l, m, n) ?? over(x, y, l, n, r); if (z !== null) return { bridge: b, z, under: z - b.thick, open: !!p[6] } }
+      }
+      return null
+    },
+  }
 }
 
 /** the plans of the houses, sorted so that one can ask who stands at a place */

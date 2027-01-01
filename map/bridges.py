@@ -5,7 +5,9 @@ ZABAGED (ČÚZK, CC BY 4.0).
 Writes map/bridges.json [{id, for: road | rail | foot, left, right: [[x, y, height] …], the two edges of the deck,
 open: [from, to], between which shares of its length one can pass under it; the rest lies on the banks,
 guess: 1 where trees or the narrowness of the bridge hide the deck: then it leads straight from bank to bank}]. Bridges side by side at one
-height are one deck. A bridge under which the ground is not lower is left out: it is a pipe, not a bridge."""
+height are one deck. A bridge under which the ground is not lower is left out: it is a pipe, not a bridge.
+Nobody measured the ground under a wide deck: the survey fills the passage with earth there. So map/ground.i16 is mended: under a deck the
+ground leads straight from what was measured on one side of it to what was measured on the other."""
 import json, math, os, subprocess, sys, urllib.parse
 import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); RAW = os.path.join(HERE, "../cache/map"); sys.path[:0] = [HERE, os.path.join(HERE, "../bake")]
@@ -13,6 +15,7 @@ from raster import SIDE, raster  # noqa: E402
 from frame import E, N, O, SQUARES, TILE, X0, X1, Y0, Y1  # noqa: E402
 STEP, AWAY, REACH = 0.5, 18.0, {"foot": 12.0, "road": 14.0, "rail": 26.0}
 WIDE = {"w62206245": 4.0, "w465023091": 4.0}         # as wide as on the photo, where trees or a railing spoil the measuring
+BANKS = {"w465023091"}                                # trees over its eastern end draw the deck up: the ground of both banks says where it leads
 # the footbridge over the station, built in 2026: about 120 m of steel on concrete pillars (archiweb.cz, April 2026), but neither the surface
 # of June 2024 nor the photo knows it, and how high and wide it is has not been found
 UNKNOWN = {"w1422445731"}
@@ -52,10 +55,14 @@ def measure(name, use, p):
     w[on] *= 1.5
     # the banks are certain, trees over them are not: start from the ground at both ends
     ends = (s < -2) | (s > L + 2); c = np.linalg.lstsq(B[ends & use_][:, :2], g[ends & use_], rcond=None)[0]; line = B[:, :2] @ c; fit = line
-    for k in range(8):
-        off = np.abs(z - fit); near = w * (off < max(0.25, 1.2 - 0.15 * k))
-        if (near > 0).sum() < 6: break
-        fit = B @ np.linalg.lstsq(B * near[:, None], z * near, rcond=None)[0]
+    def settle(z, w, fit):
+        for k in range(8):
+            off = np.abs(z - fit); near = w * (off < max(0.25, 1.2 - 0.15 * k))
+            if (near > 0).sum() < 6: break
+            fit = B @ np.linalg.lstsq(B * near[:, None], z * near, rcond=None)[0]
+        return fit
+    fit = settle(z, w, fit)
+    if name in BANKS: m = ends & use_; fit = settle(np.where(m, g, z), np.where(m, 2, w), line)
     good = float((np.abs(z - fit)[on] < 0.25).mean()); guess = good < 0.55 or float((fit - line)[on].mean()) < -0.6 or float((fit - line)[on].mean()) > 2.5
     if guess: fit = line
     high = fit - g; best = int(np.argmax(np.where((s > -4) & (s < L + 4), high, -9)))
@@ -105,6 +112,21 @@ def covers(d, p):
         e = v - u; t = np.clip((p - u) @ e / max(e @ e, 1e-9), 0, 1); near = min(near, float(np.hypot(*(p - u - t * e))))
     return inn or near < 1
 
+def dig(decks):
+    """mend the ground under the decks, as the cuts of the passage on both sides of a deck say"""
+    G = json.load(open(os.path.join(HERE, "ground.json"))); f = os.path.join(HERE, "ground.i16"); z = np.fromfile(f, "<i2").reshape(G["ny"], G["nx"]); n = 0; deep = {}
+    for d in decks:
+        if d["for"] == "foot": continue
+        L, R = np.array(d["left"])[:, :2], np.array(d["right"])[:, :2]; t = np.linspace(*d["open"], 161); k = np.linspace(0, 1, len(L)); l, r = (np.c_[np.interp(t, k, e[:, 0]), np.interp(t, k, e[:, 1])] for e in (L, R)); w = np.hypot(*(l - r).T)[:, None]; v = (l - r) / w
+        zl, zr = np.median([heights(l + v * o)[1] for o in (1, 1.5, 2)], 0), np.median([heights(r - v * o)[1] for o in (1, 1.5, 2)], 0); u = np.linspace(0, 1, 81); P = r[:, None] + (l - r)[:, None] * u[None, :, None]; Z = zr[:, None] + (zl - zr)[:, None] * u[None]
+        lo, hi = P.reshape(-1, 2).min(0), P.reshape(-1, 2).max(0)
+        for i in range(math.ceil((lo[0] - G["x0"]) / G["step"]), math.floor((hi[0] - G["x0"]) / G["step"]) + 1):
+            for j in range(math.ceil((lo[1] - G["y0"]) / G["step"]), math.floor((hi[1] - G["y0"]) / G["step"]) + 1):
+                x = np.array([G["x0"] + i * G["step"], G["y0"] + j * G["step"]]); far = np.hypot(*(P - x).transpose(2, 0, 1)); m = np.unravel_index(far.argmin(), far.shape)
+                if far[m] > 0.3: continue
+                was = float(heights(x[None])[1][0]); now = min(was, float(Z[m])); z[j, i] = round(now / G["unit"]); n += was - now > 0.05; deep[d["id"]] = max(deep.get(d["id"], 0), was - now)
+    z.tofile(f); print(n, "points of the ground mended:", {k: round(v, 1) for k, v in deep.items() if v > 0.3})
+
 if __name__ == "__main__":
     WAY = {"footway": "foot", "path": "foot", "cycleway": "foot", "steps": "foot"}; lines = [(s["id"], WAY.get(s["tags"].get("highway"), "road") if k == "streets" else "rail", np.array(s["pts"], float)) for k in ("streets", "rails") for s in town[k] if s["tags"].get("bridge") and s["id"] not in UNKNOWN]
     lines = [l for l in lines if (int(l[2].mean(0)[0] // TILE), int(l[2].mean(0)[1] // TILE)) in SQUARES]; known = [l[2] for l in lines]
@@ -120,3 +142,4 @@ if __name__ == "__main__":
         if host: print(d["id"], "is a part of", host["id"])
         else: out.append(d)
     json.dump(sorted(out, key=lambda d: d["id"]), open(os.path.join(HERE, "bridges.json"), "w"), separators=(",", ":")); print(len(lines), "+", len(extra), "lines,", len(out), "decks,", sum(1 for d in out if "guess" in d), "guessed")
+    dig(out)
