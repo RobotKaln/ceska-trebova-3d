@@ -28,6 +28,7 @@ function poly(pts, look, { colour, picture, tile, uv, holes = [] }) {
   const b = part(picture ?? 'Walls'), c = [...linear(colour ?? '#ffffff'), 1], q = place(look), o = place([0, 0, 0]), towards = q.map((v, k) => v - o[k])
   // along the face and up it, so that bricks and tiles lie level
   const u = drop === 1 && d[1] / n > 0.999 ? [1, 0, 0] : [look[2], 0, -look[0]].map((v, _, a) => v / Math.hypot(...a)), v = [look[1] * u[2] - look[2] * u[1], look[2] * u[0] - look[0] * u[2], look[0] * u[1] - look[1] * u[0]].map((e) => e / n), dot = (a, e) => a[0] * e[0] + a[1] * e[1] + a[2] * e[2]
+  if (picture === 'Shingles') poly(pts, look.map((c) => -c), { colour: TRIM })   // the roof seen from below
   const map = uv ?? ((p) => [dot(p, u) / tile[0], dot(p, v) / tile[1]])
   for (const t of ShapeUtils.triangulateShape(pts.map(flat), holes.map((h) => h.map(flat)))) face(b, t.map((i) => place(all[i])), towards, picture ? t.map((i) => map(all[i])) : null, picture ? null : t.map(() => c))
 }
@@ -84,6 +85,7 @@ poly([[...apex, f], [...knR, f], [...knR, zAt(knR[1])], [...apex, zAt(apex[1])]]
 poly([[...knR, f], [...foot, f], [...foot, zAt(foot[1])], [...knR, zAt(knR[1])]], [1.51, 0.67, 0], TILES)
 poly([[...foot, zAt(foot[1])], [4.3, 3.52, e], [W, 3.52, e], [W, RIDGE, zr], [hip, RIDGE, zr], [...apex, zAt(apex[1])], [...knR, zAt(knR[1])]], [0, 1, K], TILES)
 poly([[-0.42, 3.52, e], [4.3, 3.52, e], [4.18, 3.88, D], [-0.1, 3.88, D]], [0, 0.46, 0.36], TILES)
+for (const q of [1, -1]) for (const t of [[[-0.42, 3.52, e], [...knL, f], [knL[0], knL[1], D]], [[-0.42, 3.52, e], [knL[0], knL[1], D], [-0.1, 3.88, D]]]) poly(t, [0.3 * q, -0.2 * q, q], { colour: TRIM })   // the edge of the roof beside the gable
 // behind the ridge the roof goes down only in a corner at the neighbour's, the rest is cut off over the flat part
 const cut = [8.1, 3.9], yb = RIDGE + K * (BACK - zr), plain = { colour: '#d9d7d1' }
 poly([[cut[0], RIDGE, zr], [W, RIDGE, zr], [W, yb, BACK], [cut[1], yb, BACK]], [0, 1, -K], TILES)
@@ -110,7 +112,7 @@ box(0.22, 0.32, -0.8, 3.45, D + 0.04, D + 0.14, TRIM)
 for (const x of [5.05, 6.0]) for (const [w, h, d, colour] of [[0.39, 0.55, 0.07, TRIM], [0.31, 0.47, 0.09, GLASS]]) {
   const at = (s, t, o) => [x + s, 3.52 + (e - 3) * K + t * 0.625 + o * 0.781, 3 - t * 0.781 + o * 0.625], q = [[-w, -h], [w, -h], [w, h], [-w, h]]; poly(q.map(([s, t]) => at(s, t, d)), [0, 1, K], { colour }); q.forEach(([s, t], i) => { const [u, v] = q[(i + 1) % 4]; poly([at(s, t, 0), at(u, v, 0), at(u, v, d), at(s, t, d)], at(s + u, t + v, 0).map((c, k) => c - at(0, 0, 0)[k]), { colour }) })
 }
-box(3.5, 4.2, FLAT, 9, -1.6, -1, '#8a5138'); box(3.4, 4.3, 9, 9.07, -1.7, -0.9, TRIM)
+box(3.52, 4.6, FLAT, 8.8, -0.75, -0.1, '#8a5138'); box(3.42, 4.7, 8.8, 8.87, -0.85, 0, TRIM)
 for (const y of [3.88, 4]) box(4.6, W - 0.1, y, y + 0.02, D + 0.02, D + 0.04, TRIM)
 
 // ---- what is in front: the paved yard falls towards the street; the fence on a low stone wall, as high over the ground of the town as over the real one ----

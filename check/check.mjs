@@ -35,7 +35,10 @@ if (fs.existsSync(at(TOWN))) {
     for (const p of read(`${TOWN}/places.json`)) for (const f of [`${p.zone}.glb`, ...(p.roof ? [`${p.zone}_roof.glb`, `${p.zone}_roof.webp`] : [])]) if (!fs.existsSync(at(`${TOWN}/places/${f}`))) fault(`places/${f} is missing`)
     for (const [i, j] of land) for (const f of [`ground/${i}_${j}.webp`, `wide/${i >> 3}_${j >> 3}.webp`]) if (!fs.existsSync(at(`${TOWN}/${f}`))) fault(`${f} is missing`)
     if (land.length < 591) fault(`only ${land.length} squares`)
-    const houses = read(`${TOWN}/houses.json`); if (houses.length < 6000) fault(`only ${houses.length} houses`); for (const h of houses) if (!(h.src & 12) && h.high > 60) fault(`house ${h.id} is ${h.high} m high`)
+    const houses = read(`${TOWN}/houses.json`); if (houses.length < 6300) fault(`only ${houses.length} houses`);
+    // what no longer stands is not built, and a house newer than the survey says so on its card
+    const surface = read('map/surface.json'); for (const h of houses) { const q = surface[h.id] ?? {}; if (q.gone) fault(`house ${h.id} does not stand any more`); if (!!q.new !== !!(h.src & 16) && !(h.src & 4)) fault(`house ${h.id}: newer than the survey or not?`) }
+    for (const h of houses) if (!(h.src & 12) && h.high > 60) fault(`house ${h.id} is ${h.high} m high`)
   }
 }
 

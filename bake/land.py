@@ -83,13 +83,17 @@ def crowns():
     # no tree grows through a house which the map of the trees did not know yet; where one was finished after the photo they had to make room
     late = [(np.array(h["pts"], float), 3.0 if "new" in h else 1.0) for h in town if "new" in h or h["id"][0] in "bz"]
     def built(p): return any(within(r, p[None])[0] or outline(r, p) < room for r, room in late if (r.min(0) - 4 < p).all() and (r.max(0) + 4 > p).all())
-    for (x, y, h, r, rough), q in zip(trees, near):
+    # nor on a track in use: what the laser saw there were wagons, and the masts beside them
+    line = [a + (b - a) * np.linspace(0, 1, max(2, int(np.hypot(*(b - a)) * 2)))[:, None] for w in json.load(open(f"{ROOT}/map/town.json"))["rails"] if w["tags"].get("railway") == "rail" and not w["tags"].get("tunnel") for P in [np.array(w["pts"], float)] for a, b in zip(P, P[1:])]
+    track = cKDTree(np.concatenate(line)).query(np.array([t[:2] for t in trees], float))[0]
+    for (x, y, h, r, rough), q, rail in zip(trees, near, track):
         if built(np.array([x, y], float)): continue
+        if rail < 1.7: false += 1; continue
         p = np.array([x, y], float); k = (p - places[pic[q]]) / L["height"]; c = rgb(p + k * h * 0.75 + spot * min(r, 4) * 0.8); c = c[np.isfinite(c[:, 0])]
         if not len(c): continue
         v = np.median(c[c.sum(1) >= np.median(c.sum(1))], 0) ** (1 / 2.2); red, green, blue = 255 * v
         # smooth or not green at all: a roof, a lorry, a wagon
-        if h < 13 and ((rough < 12 and green - max(red, blue) < 3 and max(red, green, blue) > 90) or (rough < 25 and green < max(red, blue) and max(red, green, blue) > 110)): false += 1; continue
+        if (rail < 4 and green <= max(red, blue)) or (h < 13 and ((rough < 12 and green - max(red, blue) < 3 and max(red, green, blue) > 90) or (rough < 25 and green < max(red, blue) and max(red, green, blue) > 110))): false += 1; continue
         out.append([x, y, h, r, *(int(round(q)) for q in (red, green, blue))])
     json.dump(out, open(f"{OUT}/trees.json", "w"), separators=(",", ":")); return len(out), "trees,", false, "taken for roofs and lorries"
 
