@@ -173,8 +173,8 @@ function windowMaterial() {
   return new THREE.MeshLambertMaterial({ map: t, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 })
 }
 
-/** where a tree stands, how high and wide it is and its colour are measured; the shape of the crown is a sketch */
-function crown() { const m = new THREE.MeshLambertMaterial({ vertexColors: true }); m.onBeforeCompile = (s) => { s.uniforms.honest = honest; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float honest;').replace('#include <color_fragment>', `#include <color_fragment>\nif (honest > .5) diffuseColor.rgb = mix(diffuseColor.rgb, ${GUESS}, .3);`) }; return m }
+/** from afar a wood is as dark as on the photo, for one sees the shade between its crowns; where a tree stands, how high and wide it is and its colour are measured; the shape of the crown is a sketch */
+function crown() { const m = new THREE.MeshLambertMaterial({ vertexColors: true }); m.onBeforeCompile = (s) => { s.uniforms.honest = honest; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float honest;').replace('#include <color_fragment>', `#include <color_fragment>\nif (honest > .5) diffuseColor.rgb = mix(diffuseColor.rgb, ${GUESS}, .3); else diffuseColor.rgb *= mix(vec3(1.), vec3(.42,.44,.52), smoothstep(500., 2400., length(vViewPosition)));`) }; return m }
 
 /** a crown: a lumpy ball, shaded darker below */
 function crownShape(detail) {

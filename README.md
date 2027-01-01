@@ -8,7 +8,7 @@ Two games take their town from here: Heroes of Třebová and World of Třebová.
 
 *Česky: [níže na stránce](#česky).*
 
-![The town from the south-east, with Staré náměstí in the middle](previews/mesto.webp)
+![The whole town from the south-west, with the station in front and Parník and Lhotka behind](previews/mesto.webp)
 
 ## What is inside
 
@@ -33,9 +33,9 @@ The viewer has a button *Co je skutečné*, which tints every guess violet.
 
 | | Measured | A guess |
 |---|---|---|
-| Houses | plan, height, the shape of 2,000 roofs | the roof shape of the other 550, shown as the simplest one; the height of about 100 small buildings which a tree or a neighbour covers |
+| Houses | plan, height, the shape of 4,190 roofs | the roof shape of the other 1,880, mostly garages, shown as the simplest one; the height of about 280 small buildings which a tree or a neighbour covers |
 | Roofs and ground | the picture: aerial photo, 12.5 cm a pixel | |
-| Walls | the colour of 155 houses, seen where the photo leans | the colour of all the others: one and the same plaster |
+| Walls | the colour of 267 houses, seen where the photo leans | the colour of all the others: one and the same plaster |
 | Windows | the number of floors, from the height | their place on the wall; the viewer can hide them |
 | Trees | place, height, width, colour | their kind and the shape of the crown |
 | Well-known buildings | modelled by hand after photos, on their real plans | small details |
