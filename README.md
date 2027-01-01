@@ -14,7 +14,7 @@ Two games take their town from here: Heroes of Třebová and World of Třebová.
 
 | Folder | Content |
 |---|---|
-| `web/` | The viewer of the whole town |
+| `web/` | The viewer of the whole town; the built town itself is in `web/public/town/` |
 | `bake/` | The scripts which build the town for the viewer from `map/`, `assets/` and the aerial photo |
 | `check/` | What must hold before anything is published |
 | `assets/<zone>/<zone>.glb` | One part of the town with its best-known buildings modelled by hand |
@@ -88,18 +88,24 @@ The Blender files and the scripts that build the models are not in this reposito
 
 ## Running the viewer
 
-You need Node 22 or newer and Python 3.11 or newer.
+The built town is in `web/public/town/`, so Node 22 or newer is enough:
 
 ```sh
 npm install
+npm run dev
+```
+
+To build the town again after a change of the data you need also Python 3.11 or newer:
+
+```sh
 python3 -m venv .venv && .venv/bin/pip install -r bake/requirements.txt
 npm run photo     # downloads the aerial photo (about 35 pictures) and measures colours in it
 npm run land      # the ground without the houses, the country around, trees
 npm run bake      # houses and the buildings modelled by hand
-npm run dev
+npm run check     # must pass before anything is published
 ```
 
-`npm run check` must pass before anything is published, `npm run publish-web` puts the viewer on GitHub Pages.
+Every change of `main` goes to the web by itself (`.github/workflows/web.yml`).
 
 `map/lean.json` belongs to one set of aerial photos. When ČÚZK publishes a new one, `npm run photo` measures it again; look at the result before you commit it.
 
@@ -125,6 +131,7 @@ npx @gltf-transform/cli png plain.glb plain.glb --formats "*"
 |---|---|
 | Models in `assets/` and pictures in `previews/` | [CC BY 4.0](LICENSE), © Tomáš Kalina |
 | Data: `map/town.json`, `map/trees.json`, `assets/world.json`, `assets/<zone>/world.json`, `assets/worldmap.json` | [ODbL 1.0](LICENSE-DATA) |
+| The built town in `web/public/town/` | its data in `.json` files [ODbL 1.0](LICENSE-DATA), its models and pictures [CC BY 4.0](LICENSE) |
 | `map/ground.i16`, `map/ground.json`, `map/looks.json`, `map/lean.json` | [CC BY 4.0](LICENSE), from ČÚZK data |
 | Scripts: `map/*.py`, `bake/`, `web/`, `check/` | [MIT](LICENSE-CODE) |
 

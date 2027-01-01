@@ -10,8 +10,7 @@
     "bake": "node bake/town.mjs && node bake/places.mjs",
     "dev": "vite web",
     "build": "vite build web",
-    "check": "node check/check.mjs",
-    "publish-web": "sh web/publish.sh"
+    "check": "node check/check.mjs"
   },
   "devDependencies": {
     "@gltf-transform/core": "^4.5.1",
