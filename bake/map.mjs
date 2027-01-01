@@ -5,6 +5,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { HANDMADE } from './places.list.mjs'
 
 export const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), OUT = path.join(ROOT, 'web/public/town')
 const read = (f) => JSON.parse(fs.readFileSync(path.join(ROOT, f), 'utf8'))
@@ -16,7 +17,7 @@ town.houses = town.houses.filter((h) => h.id !== 'w279713459')
 const sizeOf = (r) => Math.abs(r.reduce((s, a, i) => { const b = r[(i + 1) % r.length]; return s + a[0] * b[1] - b[0] * a[1] }, 0)) / 2
 for (const h of town.houses) {
   const garage = /^garages?$/.test(h.tags.building), most = garage ? 4.5 : 6
-  if (!(h.h > most) || sizeOf(h.pts) > 48 || !(looks[h.id]?.leaves || h.h > 2.2 * h.hm || (garage && h.hm <= 4))) continue
+  if (HANDMADE.has(h.id) || !(h.h > most) || sizeOf(h.pts) > 48 || !(looks[h.id]?.leaves || h.h > 2.2 * h.hm || (garage && h.hm <= 4) || (!h.roof && h.h > 7 && h.h > 1.3 * h.hm))) continue
   h.h = h.hm >= 2.2 && h.hm <= most - 0.5 ? h.hm : 2.8; h.hm = h.h; h.roof = null; h.guessed = true
 }
 
