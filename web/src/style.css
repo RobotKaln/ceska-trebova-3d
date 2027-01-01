@@ -1,0 +1,56 @@
+:root { --paper: #f6f3ecf2; --ink: #23292f; --soft: #626a72; --line: #23292f1f; --tile: #a93d2a; --guess: #6a54a8; --gap: 12px; color-scheme: light; font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink) }
+* { box-sizing: border-box }
+[hidden] { display: none !important }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #c9d8e4; overscroll-behavior: none }
+#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none; cursor: grab }
+#view:active { cursor: grabbing }
+button, input { font: inherit; color: inherit }
+button { border: 0; background: none; cursor: pointer; min-height: 44px; padding: 0 14px; border-radius: 9px; white-space: nowrap }
+:focus-visible { outline: 3px solid var(--tile); outline-offset: 2px }
+a { color: inherit }
+header, #bar, #card, #found, #wait, #street { background: var(--paper); border-radius: 12px; box-shadow: 0 1px 2px #0002, 0 8px 24px #0002; position: fixed; z-index: 3 }
+header { top: calc(var(--gap) + env(safe-area-inset-top)); left: var(--gap); width: min(340px, calc(100vw - 2 * var(--gap))); padding: 10px 12px 12px }
+h1 { font-size: 19px; line-height: 1.2; margin: 0 2px 8px; font-weight: 700; letter-spacing: -.01em }
+h1 span { color: var(--tile) }
+.find { position: relative }
+#find { width: 100%; height: 42px; padding: 0 12px; border: 1px solid var(--line); border-radius: 9px; background: #fff; font-size: 16px }
+#found { left: 0; right: 0; position: absolute; top: 46px; margin: 0; padding: 4px; list-style: none; max-height: 46vh; overflow: auto; background: #fff; z-index: 5 }
+#found button { width: 100%; text-align: left; display: flex; justify-content: space-between; align-items: center; gap: 12px }
+#found button:hover, #found button:focus-visible { background: #a93d2a14 }
+#found small { color: var(--soft) }
+#found p { margin: 10px 12px; color: var(--soft) }
+#tour { position: fixed; z-index: 2; left: 0; right: 0; bottom: calc(68px + env(safe-area-inset-bottom)); display: flex; gap: 8px; overflow-x: auto; padding: 8px var(--gap); scrollbar-width: none }
+#tour::-webkit-scrollbar { display: none }
+#tour button { background: var(--paper); box-shadow: 0 1px 3px #0003; min-height: 40px; flex: none }
+#tour button:hover { background: #fff }
+#bar { left: 50%; transform: translateX(-50%); bottom: calc(var(--gap) + env(safe-area-inset-bottom)); display: flex; padding: 4px; gap: 2px; max-width: calc(100vw - 2 * var(--gap)) }
+#bar button[aria-pressed=true] { background: var(--ink); color: #fff }
+#bar #honest[aria-pressed=true] { background: var(--guess) }
+#card { right: var(--gap); top: calc(var(--gap) + env(safe-area-inset-top)); width: 290px; padding: 14px 16px }
+#card h2 { margin: 0 36px 2px 0; font-size: 18px; line-height: 1.25 }
+#card p { margin: 0 0 8px; color: var(--soft) }
+#card dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 14px; margin: 8px 0 0 }
+#card dt { color: var(--soft) } #card dd { margin: 0 }
+#card .guess { color: var(--guess) }
+#card .close { position: absolute; top: 4px; right: 4px; width: 44px; padding: 0; font-size: 22px; line-height: 1 }
+#street { left: 50%; transform: translateX(-50%); top: calc(var(--gap) + env(safe-area-inset-top)); margin: 0; padding: 8px 16px; font-weight: 600 }
+#hint { position: fixed; z-index: 3; left: 50%; transform: translateX(-50%); bottom: calc(130px + env(safe-area-inset-bottom)); margin: 0; padding: 8px 14px; border-radius: 9px; background: #23292fd9; color: #fff; text-align: center; max-width: calc(100vw - 32px); pointer-events: none }
+#stick { position: fixed; z-index: 3; left: 22px; bottom: calc(84px + env(safe-area-inset-bottom)); width: 116px; height: 116px; border-radius: 50%; background: #f6f3ec66; border: 2px solid #ffffffb0; touch-action: none }
+#stick i { position: absolute; left: 50%; top: 50%; width: 48px; height: 48px; margin: -24px; border-radius: 50%; background: #fff; box-shadow: 0 2px 8px #0004 }
+#labels { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 1 }
+#labels b { position: absolute; left: 0; top: 0; font-weight: 600; font-size: 13px; white-space: nowrap; padding: 2px 8px; border-radius: 6px; background: #23292fc4; color: #fff; will-change: transform }
+#labels b::after { content: ""; position: absolute; left: 50%; top: 100%; width: 1px; height: 14px; background: #23292fc4 }
+#source { position: fixed; z-index: 1; right: 6px; bottom: 2px; margin: 0; font-size: 11px; color: #23292f; text-shadow: 0 0 3px #fff, 0 0 3px #fff }
+#source a { text-decoration: none }
+#wait { left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 18px 22px; display: grid; gap: 10px; width: 240px }
+progress { width: 100%; height: 6px; accent-color: var(--tile) }
+dialog { border: 0; border-radius: 14px; background: #f6f3ec; color: inherit; max-width: 560px; width: calc(100vw - 24px); max-height: calc(100dvh - 24px); padding: 22px 24px; box-shadow: 0 20px 60px #0006 }
+dialog::backdrop { background: #1a222a80 }
+dialog h2 { margin: 0 0 8px; font-size: 22px; line-height: 1.2 } dialog h3 { margin: 16px 0 4px; font-size: 15px } dialog ul { margin: 0; padding-left: 20px } dialog p { margin: 10px 0 } .fine { font-size: 13px; color: var(--soft) }
+dialog form { text-align: right } dialog form button { background: var(--ink); color: #fff }
+body.walking header, body.walking #tour { display: none }
+@media (max-width: 640px) {
+  #card { top: auto; right: 0; left: 0; bottom: 0; width: auto; border-radius: 16px 16px 0 0; padding-bottom: calc(18px + env(safe-area-inset-bottom)); z-index: 4 }
+  header { right: var(--gap); width: auto } #bar button { padding: 0 11px } #source { bottom: auto; top: 2px }
+}
+@media (prefers-color-scheme: dark) { :root { --paper: #f6f3ecf2 } }

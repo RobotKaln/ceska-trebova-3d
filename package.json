@@ -1,0 +1,22 @@
+{
+  "name": "ceska-trebova-3d",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "The real Česká Třebová in 3D: data, models and a viewer for the browser",
+  "scripts": {
+    "bake": "node bake/town.mjs",
+    "dev": "vite web",
+    "build": "vite build web",
+    "check": "node check/check.mjs"
+  },
+  "devDependencies": {
+    "@gltf-transform/core": "^4.5.1",
+    "@gltf-transform/extensions": "^4.5.1",
+    "@gltf-transform/functions": "^4.5.1",
+    "meshoptimizer": "^1.3.0",
+    "sharp": "^0.35.6",
+    "three": "^0.188.0",
+    "vite": "^8.4.6"
+  }
+}

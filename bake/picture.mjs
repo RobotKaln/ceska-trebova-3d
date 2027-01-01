@@ -1,0 +1,22 @@
+/** Cuts the roofs out of the photo. */
+import fs from 'node:fs'
+import path from 'node:path'
+import sharp from 'sharp'
+import { area } from './houses.mjs'
+import { ROOT, TILE, round } from './map.mjs'
+
+sharp.concurrency(2); sharp.cache(false)
+const K = 8                                                    // pixels a metre
+
+/** the piece of the photo which covers the roofs of a square; what is not a roof is left grey, so that the file stays small */
+export async function picture([x0, y0, x1, y1], rings) {
+  const px = [Math.floor(x0 * K), Math.floor(-y1 * K)], w = Math.ceil((x1 - x0) * K), h = Math.ceil((y1 - y0) * K), layers = [], side = TILE * K
+  for (let i = Math.floor(x0 / TILE); i <= Math.floor(x1 / TILE); i++) for (let j = Math.floor(y0 / TILE); j <= Math.floor(y1 / TILE); j++) {
+    const f = path.join(ROOT, `cache/photo/${i}_${j}.webp`); if (!fs.existsSync(f)) continue
+    const at = [i * side - px[0], -(j + 1) * side - px[1]], a = [Math.max(0, -at[0]), Math.max(0, -at[1])], b = [Math.min(side, w - at[0]), Math.min(side, h - at[1])]; if (b[0] <= a[0] || b[1] <= a[1]) continue
+    layers.push({ input: await sharp(f).extract({ left: a[0], top: a[1], width: b[0] - a[0], height: b[1] - a[1] }).toBuffer(), left: at[0] + a[0], top: at[1] + a[1] })
+  }
+  const d = rings.map((r) => (area(r) < 0 ? r.toReversed() : r)).map((r) => `M${r.map(([x, y]) => `${round(x * K - px[0], 10)} ${round(-y * K - px[1], 10)}`).join('L')}Z`).join(''), mask = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><path d="${d}" stroke="#fff" stroke-width="10" stroke-linejoin="round" fill="#fff"/></svg>`)
+  const cut = await sharp({ create: { width: w, height: h, channels: 4, background: '#777f' } }).composite([...layers, { input: mask, blend: 'dest-in' }]).png({ compressionLevel: 1 }).toBuffer(), most = 1536
+  return sharp(cut).flatten({ background: '#77716c' }).resize({ width: Math.min(w, most), height: Math.min(h, most), fit: 'fill' }).webp({ quality: 74, effort: 4 }).toBuffer()
+}
