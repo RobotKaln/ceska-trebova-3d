@@ -1,28 +1,49 @@
 # Česká Třebová in 3D
 
-3D models of Česká Třebová, a railway town in the Czech Republic: the old square, the streets by the station, the parks and churches, and the map data they stand on. The buildings stand on their real footprints and the ground follows the lidar survey.
+The real Česká Třebová, a railway town in the Czech Republic, in 3D: about 2,500 houses in the middle of the town, its streets, trees and hills, and a viewer in which you can fly over it and walk through it.
 
-**Only real places belong here.** Dungeons, made-up pubs and other things invented for a game do not.
+**Only what is real belongs here.** The houses stand on their real plans with the heights and roofs the survey measured, and the aerial photo of the town lies on the roofs and the ground. Where the data say nothing, the model shows something plain and says that it is a guess. Dungeons, made-up pubs and other things invented for a game do not belong here.
 
-The models started as scenery for the browser game [Heroes of Třebová](https://heroes.kaln.cz).
+Two games take their town from here: Heroes of Třebová and World of Třebová.
 
 *Česky: [níže na stránce](#česky).*
 
-![Staré náměstí](previews/namesti.webp)
+![The town from the south-east, with Staré náměstí in the middle](previews/mesto.webp)
 
 ## What is inside
 
 | Folder | Content |
 |---|---|
-| `assets/<zone>/<zone>.glb` | One part of the town |
+| `web/` | The viewer of the whole town |
+| `bake/` | The scripts which build the town for the viewer from `map/`, `assets/` and the aerial photo |
+| `check/` | What must hold before anything is published |
+| `assets/<zone>/<zone>.glb` | One part of the town with its best-known buildings modelled by hand |
 | `assets/<zone>/world.json` | Its ground heights, walls and lamps as data |
 | `assets/hrbitov.glb`, `assets/world.json` | The same for the old cemetery |
 | `assets/worldmap.json` | Where each zone lies in the town |
 | `map/` | The whole town as data: houses, streets, trees, terrain |
+| `map/looks.json`, `map/lean.json` | The colours of roofs and walls, and how the aerial photo leans |
 | `map/fetch.py`, `map/tif.py` | The script that made the data in `map/` |
 | `previews/` | The pictures on this page |
 
+### What is measured and what is a guess
+
+The viewer has a button *Co je skutečné*, which tints every guess violet.
+
+| | Measured | A guess |
+|---|---|---|
+| Houses | plan, height, the shape of 2,000 roofs | the roof shape of the other 550, shown as the simplest one; the height of about 100 small buildings which a tree or a neighbour covers |
+| Roofs and ground | the picture: aerial photo, 12.5 cm a pixel | |
+| Walls | the colour of 155 houses, seen where the photo leans | the colour of all the others: one and the same plaster |
+| Windows | the number of floors, from the height | their place on the wall; the viewer can hide them |
+| Trees | place, height, width, colour | their kind and the shape of the crown |
+| Well-known buildings | modelled by hand after photos, on their real plans | small details |
+
+The aerial photo shows one summer morning, so the cars and the tent on the square are only pictures on the ground.
+
 ### The places
+
+These are the parts modelled by hand. The viewer takes from them only the buildings and monuments; the ground, streets, trees and ordinary houses in it are its own, measured ones.
 
 | Zone | What it shows | Preview |
 |---|---|---|
@@ -44,6 +65,8 @@ Two places follow someone else's drawings:
 - **Nové náměstí** in `vila` is drawn after the town's revitalisation study from December 2024 (PČDP). It is a plan, not the present square.
 - **The prayer house** in `parnik` follows the architect's visualisations published at [kostelnatrati.cz](https://kostelnatrati.cz).
 
+**Street lamps** in the GLB files stand where a lamp would be likely: nobody has mapped them. The viewer leaves them out, together with the planned square and the prayer house.
+
 There are no interiors yet. They will come once they can be made from photos of the real rooms. Do you have some of your own and want to share them? Open an issue.
 
 The models are simplified. Do not use them for surveying, building or navigation.
@@ -63,6 +86,27 @@ The Blender files and the scripts that build the models are not in this reposito
 - Each zone has its own origin. Its place in the town is `zones.<zone>.origin` in `assets/worldmap.json`.
 - `map/ground.i16`: heights in centimetres, 16-bit integers, row by row from the south-west. `map/ground.json` gives the size and the step.
 
+## Running the viewer
+
+You need Node 22 or newer and Python 3.11 or newer.
+
+```sh
+npm install
+python3 -m venv .venv && .venv/bin/pip install -r bake/requirements.txt
+npm run photo     # downloads the aerial photo (about 35 pictures) and measures colours in it
+npm run land      # the ground without the houses, the country around, trees
+npm run bake      # houses and the buildings modelled by hand
+npm run dev
+```
+
+`npm run check` must pass before anything is published, `npm run publish-web` puts the viewer on GitHub Pages.
+
+`map/lean.json` belongs to one set of aerial photos. When ČÚZK publishes a new one, `npm run photo` measures it again; look at the result before you commit it.
+
+## Using the data in another project
+
+Take a tagged version, so that a later change here does not move your town. Paths, origins, the names of nodes and the ids of houses (`w…` and `r…` are OpenStreetMap ways and relations) stay the same within a version 0.x; a change of them is written in the notes of the release.
+
 ## Opening the models
 
 Most GLB files use meshopt compression and WebP textures. three.js and Babylon.js read them once you turn on the meshopt decoder. For tools that cannot, make a plain copy:
@@ -81,8 +125,8 @@ npx @gltf-transform/cli png plain.glb plain.glb --formats "*"
 |---|---|
 | Models in `assets/` and pictures in `previews/` | [CC BY 4.0](LICENSE), © Tomáš Kalina |
 | Data: `map/town.json`, `map/trees.json`, `assets/world.json`, `assets/<zone>/world.json`, `assets/worldmap.json` | [ODbL 1.0](LICENSE-DATA) |
-| `map/ground.i16`, `map/ground.json` | [CC BY 4.0](LICENSE), from ČÚZK data |
-| Scripts: `map/fetch.py`, `map/tif.py` | [MIT](LICENSE-CODE) |
+| `map/ground.i16`, `map/ground.json`, `map/looks.json`, `map/lean.json` | [CC BY 4.0](LICENSE), from ČÚZK data |
+| Scripts: `map/*.py`, `bake/`, `web/`, `check/` | [MIT](LICENSE-CODE) |
 
 If you use the models, please credit them like this:
 
@@ -94,6 +138,7 @@ If you change the map data and share the result, share it under the ODbL too.
 
 - **Map data:** © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), available under the Open Database License. Houses, streets, places and footprints come from there.
 - **Terrain and building heights:** [ČÚZK](https://www.cuzk.gov.cz/), data downloaded in 2026, digital models DMR 5G, DMP 1G and DMP OK, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changed: cut out, resampled, smoothed and moved to a local frame.
+- **Aerial photo** in the viewer and in `previews/mesto.webp`: Ortofoto ČR, © [ČÚZK](https://www.cuzk.gov.cz/), 2027, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changed: turned to the local frame, cut into squares, houses painted out of the ground, laid on the roofs, colours balanced.
 - **Textures:** [Poly Haven](https://polyhaven.com/), CC0. Two were recoloured.
 - **References:** photos on [Wikimedia Commons](https://commons.wikimedia.org/), the [Heritage Catalogue of the National Heritage Institute](https://pamatkovykatalog.cz/), and the architects' photos of the town museum (KIP). None of the photos is included here.
 
@@ -105,11 +150,14 @@ Does a house look wrong? Open an issue with its address and, if you can, your ow
 
 ## Česky
 
-Tady jsou 3D modely České Třebové: Staré náměstí, okolí nádraží, Javorka, Horní město, kostel sv. Jakuba a další místa. Domy stojí na svých skutečných půdorysech a terén odpovídá výškovým datům ČÚZK. Modely jsou zjednodušené. Začínaly jako kulisy hry [Heroes of Třebová](https://heroes.kaln.cz).
+Skutečná Česká Třebová ve 3D: asi 2 500 domů ve středu města, ulice, stromy i kopce okolo a prohlížeč, ve kterém se dá nad městem létat a chodit po něm.
 
-**Patří sem jen skutečná místa.** Podzemí, vymyšlené hospody a další věci vymyšlené pro hru tu nejsou.
+**Patří sem jen to, co je skutečné.** Domy stojí na svých půdorysech, výšky a střechy změřil laser a na střechách i na zemi leží letecká fotka města. Kde data chybí, je vidět jen prostý náznak a tlačítko „Co je skutečné“ ho obarví fialově. Podzemí, vymyšlené hospody a další věci vymyšlené pro hru tu nejsou.
+
+Město si odtud berou dvě hry, Heroes of Třebová a World of Třebová.
 
 - **Co s nimi můžete dělat:** používat je, upravovat a šířit, i ve škole nebo v komerčním projektu. Stačí uvést autora a zdroje dat podle části [Licence](#licence). Upravená mapová data šiřte dál pod stejnou licencí ODbL.
 - **Nové náměstí** je nakreslené podle studie revitalizace z prosince 2024 (PČDP). Dnešní náměstí vypadá jinak.
 - **Co tu chybí:** sochy Sbratření a Sen, protože je ještě chrání autorské právo, a podrobnosti soukromých domů. Chybí také interiéry. Přibudou, až je půjde udělat podle fotek skutečných místností.
+- **Co je odhad:** barva stěn u většiny domů, místo oken na stěně a druh stromů. Podrobně to říká tabulka [What is measured and what is a guess](#what-is-measured-and-what-is-a-guess).
 - **Když něco nesedí:** založte issue s adresou domu a nejlépe s vlastní fotkou.

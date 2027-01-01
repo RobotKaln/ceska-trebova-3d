@@ -1,0 +1,48 @@
+/**
+ * What must hold before anything of this repository is published: only the real town, nothing of somebody else's, no
+ * private details, and nothing missing.
+ *   npm run check
+ * Words which may not appear and are themselves private stand in check/private.txt (one a line, not in the repository).
+ */
+import fs from 'node:fs'
+import path from 'node:path'
+import { execFileSync } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
+
+const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), at = (f) => path.join(ROOT, f), read = (f) => JSON.parse(fs.readFileSync(at(f), 'utf8')), TOWN = 'web/public/town'
+const faults = [], fault = (s) => faults.push(s), walk = (d) => (fs.existsSync(at(d)) ? fs.readdirSync(at(d), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(`${d}/${e.name}`) : [`${d}/${e.name}`])) : [])
+const glb = (f) => { const b = fs.readFileSync(at(f)); return JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12))) }
+
+// ---- the models: nothing from the games, no statue under copyright ----
+const GAME = /dungeon|tunnel|stola|adit|boss|npc|enemy|weapon|quest|darkplate|interior|sbrat|(^|_)sen(_|$)|hero/i
+for (const f of [...walk('assets'), ...walk(`${TOWN}/places`)].filter((f) => f.endsWith('.glb'))) { const j = glb(f); for (const k of ['nodes', 'meshes', 'materials', 'images']) for (const { name } of j[k] ?? []) if (GAME.test(name ?? '')) fault(`${f}: ${k} ${name}`) }
+// what stands in the town is measured or modelled after photos: no lamp by guess, no plan which is not built
+for (const f of walk(`${TOWN}/places`).filter((f) => f.endsWith('.glb'))) for (const { name } of glb(f).nodes ?? []) if (/^Lantern_(post|head)|_nn_|Modlitebna|^Portal_/.test(name ?? '')) fault(`${f}: ${name} is not real`)
+
+// ---- the map: places, not people ----
+const TITLE = /(^|[\s,])(Ing|Mgr|Bc|MUDr|MVDr|MDDr|JUDr|PhDr|PharmDr|RNDr|DiS)\./
+for (const [f, list] of [['map/town.json', Object.values(read('map/town.json')).filter(Array.isArray).flat()], [`${TOWN}/names.json`, fs.existsSync(at(`${TOWN}/names.json`)) ? read(`${TOWN}/names.json`).places.map((p) => ({ tags: { name: p.name } })) : []]])
+  for (const { tags = {} } of list) for (const [k, v] of Object.entries(tags)) { if (/phone|email|website|^contact|operator|^owner|^note|^fixme/.test(k)) fault(`${f}: ${k}=${v}`); if (k === 'name' && TITLE.test(v)) fault(`${f}: a person's name: ${v}`) }
+
+// ---- the baked town is whole ----
+if (fs.existsSync(at(TOWN))) {
+  const need = ['ground.bin.gz', 'around.bin.gz', 'ground.webp', 'around.webp', 'trees.json', 'houses.json', 'names.json', 'squares.json', 'places.json']; for (const f of need) if (!fs.existsSync(at(`${TOWN}/${f}`))) fault(`${TOWN}/${f} is missing`)
+  if (!faults.length) {
+    for (const [i, j] of read(`${TOWN}/squares.json`)) for (const e of ['glb', 'webp']) if (!fs.existsSync(at(`${TOWN}/houses/${i}_${j}.${e}`))) fault(`houses/${i}_${j}.${e} is missing`)
+    for (const p of read(`${TOWN}/places.json`)) for (const f of [`${p.zone}.glb`, ...(p.roof ? [`${p.zone}_roof.glb`, `${p.zone}_roof.webp`] : [])]) if (!fs.existsSync(at(`${TOWN}/places/${f}`))) fault(`places/${f} is missing`)
+    for (let i = -10; i < 7; i++) for (let j = -8; j < 6; j++) if (!fs.existsSync(at(`${TOWN}/ground/${i}_${j}.webp`))) fault(`ground/${i}_${j}.webp is missing`)
+    const houses = read(`${TOWN}/houses.json`); if (houses.length < 2400) fault(`only ${houses.length} houses`); for (const h of houses) if (!(h.src & 12) && h.high > 60) fault(`house ${h.id} is ${h.high} m high`)
+  }
+}
+
+// ---- words of the private list and keys, in everything git knows and in what goes to the web ----
+const files = [...new Set([...execFileSync('git', ['ls-files', '-co', '--exclude-standard'], { cwd: ROOT, encoding: 'utf8' }).split('\n').filter(Boolean), ...walk('dist').filter((f) => !/\.(webp|gz)$/.test(f))])], words = fs.existsSync(at('check/private.txt')) ? fs.readFileSync(at('check/private.txt'), 'utf8').split('\n').map((w) => w.trim()).filter(Boolean) : []
+const KEY = /-----BEGIN [A-Z ]*PRIVATE KEY|\bgh[pousr]_\w{30,}|\bsk-[\w-]{20,}|\bAKIA[0-9A-Z]{16}\b|\/home\/[a-z]+\//
+for (const f of files) {
+  if (!fs.existsSync(at(f)) || f === 'check/private.txt') continue
+  const text = fs.readFileSync(at(f), 'latin1'), k = KEY.exec(text); if (k) fault(`${f}: ${k[0].slice(0, 24)}`)
+  const plain = Buffer.from(text, 'latin1').toString('utf8'); for (const w of words) if (plain.includes(w)) fault(`${f}: a word of the private list`)
+}
+
+if (faults.length) { console.error(`${faults.length} faults\n${faults.slice(0, 40).join('\n')}`); process.exit(1) }
+console.log(`fit to be published: ${files.length} files read, ${words.length} private words watched${words.length ? '' : ' (check/private.txt is missing)'}`)

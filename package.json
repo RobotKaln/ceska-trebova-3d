@@ -5,10 +5,13 @@
   "type": "module",
   "description": "The real Česká Třebová in 3D: data, models and a viewer for the browser",
   "scripts": {
-    "bake": "node bake/town.mjs",
+    "photo": ".venv/bin/python bake/photo.py && .venv/bin/python bake/lean.py && .venv/bin/python bake/looks.py",
+    "land": ".venv/bin/python bake/ground.py && .venv/bin/python bake/land.py",
+    "bake": "node bake/town.mjs && node bake/places.mjs",
     "dev": "vite web",
     "build": "vite build web",
-    "check": "node check/check.mjs"
+    "check": "node check/check.mjs",
+    "publish-web": "sh web/publish.sh"
   },
   "devDependencies": {
     "@gltf-transform/core": "^4.5.1",
