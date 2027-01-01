@@ -10,6 +10,7 @@ import path from 'node:path'
 import { BOX, OUT, SQUARES, TILE, address, eave, ground, inTown, leanAt, looks, middle, round, tileOf, town, who } from './map.mjs'
 import { PLAIN, house } from './houses.mjs'
 import { bin, face, write } from './glb.mjs'
+import { chimney, chimneys, plan } from './chimneys.mjs'
 import { CONCRETE, THICK, bridge, bridges, cuts, hidden, middleOf } from './bridges.mjs'
 import { colourAt, picture } from './picture.mjs'
 import { BEHIND, HANDMADE, behind } from './places.list.mjs'
@@ -18,6 +19,7 @@ const only = process.argv.slice(2), t0 = Date.now(), squares = new Map(), cards 
 const linear = (hex) => [1, 3, 5].map((i) => (Number.parseInt(hex.slice(i, i + 2), 16) / 255) ** 2.2)
 town.houses.forEach((h, n) => { const m = middle(h.pts); if (!inTown(...m)) return; const k = tileOf(...m).join(); if (!squares.has(k)) squares.set(k, []); squares.get(k).push(n) })
 const spans = new Map(); for (const b of bridges) { const k = tileOf(...middleOf(b)).join(); if (!squares.has(k)) squares.set(k, []); if (!spans.has(k)) spans.set(k, []); spans.get(k).push(b) }
+const stacks = new Map(); for (const c of chimneys) { const k = tileOf(...c.at).join(); if (!squares.has(k)) squares.set(k, []); if (!stacks.has(k)) stacks.set(k, []); stacks.get(k).push(c) }
 
 // ---- the cards of the houses, the streets and the places one can look for ----
 town.houses.forEach((h, n) => {
@@ -28,6 +30,7 @@ town.houses.forEach((h, n) => {
   const levels = +h.tags['building:levels']; if (levels && !(h.h > levels * 3.7 + 6.5)) card.levels = levels; if (h.tags.start_date) card.since = since(h.tags.start_date); if (h.h) card.high = round(h.h, 10)
   card.src = (h.roof ? 1 : 0) | (look.wall ? 2 : 0) | (byHand || BEHIND[h.id] ? 4 : 0) | (h.guessed ? 8 : 0) | (h.unseen ? 16 : 0) | (h.tags.building === 'roof' ? 32 : 0); cards.push(card)
 })
+for (const c of chimneys) cards.push({ id: c.id, what: 'Komín', how: c.how, wide: c.pipes ? undefined : c.wide, pts: plan(c).flat().map((v) => round(v, 10)), base: round(c.base, 10), high: c.h, src: 0 })
 /** the register sorts older houses into periods and writes the last day of the period, which is not a year of building */
 function since(date) { const ends = [1919, 1945, 1960, 1970, 1980, 1990, 2000], y = +date.slice(0, 4), k = date.slice(4) === '-12-31' ? ends.indexOf(y) : -1; return k < 0 ? String(y) : k ? `${ends[k - 1] + 1} až ${y}` : '1919 nebo dříve' }
 const streets = new Map(), PUBLIC = /^(school|library|townhall|clinic|hospital|place_of_worship|post_office|bus_station|social_facility|theatre|community_centre|kindergarten)$/, places = new Map()
@@ -67,13 +70,14 @@ for (const [key, list] of squares) {
     })
     if (got) built++
   }
+  for (const c of stacks.get(key) ?? []) chimney(c, linear(c.colour), 18, (pts, dir, colour) => face(parts.wall, pts, dir, null, pts.map(() => [...colour, c.how === 'photo' ? 0.5 : 1])))
   // the photo shows a deck where it is: it does not lean like the houses
   for (const b of spans.get(key) ?? []) bridge(b, ground, (kind, pts, dir, colour) => {
     if (kind === 'wall') return face(parts.wall, pts, dir, null, colour.map((c) => [...c, 0.5]))
     const q = pts.map(([x, y]) => [x, y]); rings.push(q); if (hidden(b)) unseen.push(q); for (const [x, y] of q) { box[0] = Math.min(box[0], x); box[1] = Math.min(box[1], y); box[2] = Math.max(box[2], x); box[3] = Math.max(box[3], y) }
     face(parts.roof, pts, dir, q, pts.map(() => [1, 1, 1, b.guess ? 0.5 : 1]))
   })
-  if (!parts.roof.p.length) continue
+  if (!parts.roof.p.length && !parts.wall.p.length) continue
   const b = [box[0] - 0.5, box[1] - 0.5, box[2] + 0.5, box[3] + 0.5], uv = parts.roof.uv
   for (let k = 0; k < uv.length; k += 2) { uv[k] = (uv[k] - b[0]) / (b[2] - b[0]); uv[k + 1] = (b[3] - uv[k + 1]) / (b[3] - b[1]) }
   const made = await write(path.join(OUT, `houses/${i}_${j}.glb`), parts, [(i + 0.5) * TILE, (j + 0.5) * TILE])
@@ -96,6 +100,7 @@ async function fromAfar() {
         const c = kind === 'roof' ? roof.map((q) => q * (0.78 + 0.34 * sun)) : wall.map((q, k) => q * (0.39 + 0.637 * sun * [1, 0.88, 0.72][k])); face(b, pts, dir, null, pts.map(() => [...c, kind === 'roof' ? sure : known]))
       }, true)
     }
+    for (const s of stacks.get(key) ?? []) chimney(s, linear(s.colour), 8, (pts, dir, colour) => face(b, pts, dir, null, pts.map(() => [...colour.map((v) => v * (0.39 + 0.637 * Math.max(0, dir[0] * SUN[0] + dir[1] * SUN[1] + dir[2] * SUN[2]))), s.how === 'photo' ? 0.5 : 1])))
     for (const s of spans.get(key) ?? []) { const deck = develop(hidden(s) ? linear('#8f8b86') : await colourAt(...middleOf(s))); bridge(s, ground, (kind, pts, dir) => face(b, pts, dir, null, pts.map(() => (kind === 'roof' ? [...deck, s.guess ? 0.5 : 1] : [...CONCRETE.map((v) => v * 0.6), 0.5])))) }
     b.n = []; if (b.p.length) parts[key.replace(',', '_')] = b
   }

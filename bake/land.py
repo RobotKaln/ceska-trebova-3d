@@ -65,6 +65,7 @@ def country(z, z0):
     # along the edge of the town the country meets its ground, and it slips under it inside
     i0, i1, j0, j1 = (X0 + FAR) // STEP, (X1 + FAR) // STEP, (Y0 + FAR) // STEP, (Y1 + FAR) // STEP; surface[j0:j1 + 1, i0:i1 + 1] = np.where(nodes(STEP), z[::STEP // 2, ::STEP // 2], surface[j0:j1 + 1, i0:i1 + 1])
     pack("around", np.round(surface * 10))
+    if os.path.exists(f"{OUT}/around.webp"): return             # the photo of the country does not change with the town; delete it for a new one
     px, parts = 2, []; im = Image.new("RGB", (2 * FAR // px,) * 2); W, H = w // px, h // px; whole = Image.new("RGB", (W, H)); half = (W // 2 + 1, H // 2 + 1)
     for a in range(2):
         for b in range(2):
@@ -85,7 +86,8 @@ def crowns():
     # no tree grows through a house which the map of the trees did not know yet; where one was finished after the photo they had to make room
     late = [(np.array(h["pts"], float), 3.0 if "new" in h else 1.0) for h in town if "new" in h or h["id"][0] in "bz"]
     late += [(np.array([q[:2] for q in b["left"] + b["right"][::-1]], float), 0.0) for b in json.load(open(f"{ROOT}/map/bridges.json"))]      # nor through the deck of a bridge
-    def built(p): return any(within(r, p[None])[0] or outline(r, p) < room for r, room in late if (r.min(0) - 4 < p).all() and (r.max(0) + 4 > p).all())
+    low, high = np.array([r.min(0) for r, _ in late]) - 4, np.array([r.max(0) for r, _ in late]) + 4
+    def built(p): return any(within(late[i][0], p[None])[0] or outline(late[i][0], p) < late[i][1] for i in np.flatnonzero(((low < p) & (high > p)).all(1)))
     # nor on a track in use: what the laser saw there were wagons, and the masts beside them
     line = [a + (b - a) * np.linspace(0, 1, max(2, int(np.hypot(*(b - a)) * 2)))[:, None] for w in json.load(open(f"{ROOT}/map/town.json"))["rails"] if w["tags"].get("railway") == "rail" and not w["tags"].get("tunnel") for P in [np.array(w["pts"], float)] for a, b in zip(P, P[1:])]
     track = cKDTree(np.concatenate(line)).query(np.array([t[:2] for t in trees], float))[0]

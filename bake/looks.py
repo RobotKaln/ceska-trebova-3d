@@ -72,6 +72,7 @@ def main():
             m = face > 0.25 if sunny else face <= 0.25
             if m.sum() < 4: continue
             z = np.linspace(0.25, 0.7, 7) * eave; c = rgb((p[m][:, None] + k * z[None, :, None]).reshape(-1, 2)); c = c[np.isfinite(c[:, 0])]
+            if len(c) < 8: continue                                     # beyond the edge of the photo
             l = light(c); part = c[(l > np.percentile(l, 45)) & (l < np.percentile(l, 92))]                # plaster is brighter than windows
             if len(part) < 8: continue
             v = np.median(part, 0); spread = light(part).std() / max(light(v), 1e-3); green = v[1] > v[0] * 1.12 and v[1] > v[2] * 1.15 and light(v) < 0.3

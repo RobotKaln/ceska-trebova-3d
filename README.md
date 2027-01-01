@@ -1,6 +1,6 @@
 # Česká Třebová in 3D
 
-The real Česká Třebová, a railway town in the Czech Republic, in 3D: the whole town with Parník and Lhotka, about 6,850 houses, sheds and shelters, its streets, bridges, trees and hills, and a viewer in which you can fly over it and walk through it.
+The real Česká Třebová, a railway town in the Czech Republic, in 3D: the whole town with Parník and Lhotka, about 7,450 houses, annexes, sheds and shelters, its streets, bridges, trees and hills, and a viewer in which you can fly over it and walk through it.
 
 **Only what is real belongs here.** The houses stand on their real plans with the heights and roofs the survey measured, and the aerial photo of the town lies on the roofs and the ground. Where the data say nothing, the model shows something plain and says that it is a guess. Dungeons, made-up pubs and other things invented for a game do not belong here.
 
@@ -23,9 +23,10 @@ Two games take their town from here: Heroes of Třebová and World of Třebová.
 | `assets/worldmap.json` | Where each zone lies in the town |
 | `map/` | The whole town as data: houses, streets, trees, terrain |
 | `map/looks.json`, `map/lean.json` | The colours of roofs and walls, and how the aerial photo leans |
-| `map/register.json`, `map/register.py` | From the building register: storeys, when a house was finished and what it is built of; the script also adds the houses, sheds and roofs on posts which OpenStreetMap does not have |
+| `map/register.json`, `map/register.py` | From the building register: storeys, when a house was finished and what it is built of; the script also adds the houses, annexes, sheds and roofs on posts which OpenStreetMap does not have |
 | `map/surface.json`, `map/crowns.json`, `map/surface.py` | The town on 23 June 2024, measured from aerial pictures: which houses no longer stand, which are newer, the roofs the laser could not see |
 | `map/bridges.json`, `map/bridges.py` | The decks of 24 bridges: their edges, their height and where one can pass under them, measured in the same surface; the script also mends the ground under them in `map/ground.i16` |
+| `map/chimneys.json`, `map/chimneys.py` | Four tall chimneys: place, height, width and colour |
 | `map/extent.json`, `map/extent.py` | Which squares of 128 m make up the town, and the script which chose them |
 | `map/fetch.py`, `map/tif.py`, `map/raster.py` | The script that made the data in `map/`, which only adds to them, and what the scripts need to read the rasters of ČÚZK |
 | `previews/` | The pictures on this page |
@@ -36,16 +37,17 @@ The viewer has a button *Co je skutečné*, which tints every guess violet.
 
 | | Measured | A guess |
 |---|---|---|
-| Houses | plan, height, the shape of 5,941 roofs | the roof shape of the other 916, shown as the simplest one; the height of 461 mostly small buildings which a tree or a neighbour covers, and of the 34 houses finished after the survey, which have a plain grey roof |
+| Houses | plan, height, the shape of 6,283 roofs | the roof shape of the other 1,180, shown as the simplest one; the height of 482 mostly small buildings which a tree or a neighbour covers, and of the 34 houses finished after the survey, which have a plain grey roof |
 | Roofs and ground | the picture: aerial photo, 12.5 cm a pixel | |
-| Walls | the colour of 327 houses, seen where the photo leans | the colour of all the others: one and the same plaster |
+| Walls | the colour of 330 houses, seen where the photo leans | the colour of all the others: one and the same plaster |
 | Windows | the number of floors, from the height | their place on the wall; the viewer can hide them |
 | Roofs on posts | plan, height | where the posts stand |
 | Bridges | the edges and the height of the deck, the picture on it | five small bridges which trees cover; how thick a deck is, its sides, the walls under its ends and the ground below it, which leads straight from one side to the other. Railings and pillars are missing |
+| Chimneys | place, width, colour; the height of three, 58, 50 and 25 m | the height of the fourth, from how far it leans on the photo. Aerials and platforms are missing |
 | Trees | place, height, width, colour | their kind and the shape of the crown |
 | Well-known buildings | modelled by hand after photos, on their real plans | small details |
 
-The aerial photo was taken on 23 June 2024, a summer morning, so the cars and the tent on the square are only pictures on the ground. A house finished later stands on its plan from the register. 127 buildings which are still on the map but no longer stood that day were left out.
+The aerial photo was taken on 23 June 2024, a summer morning, so the cars and the tent on the square are only pictures on the ground. A house finished later stands on its plan from the register. 139 buildings which are still on the map but no longer stood that day were left out.
 
 ### The places
 
@@ -108,7 +110,7 @@ To build the town again after a change of the data you need also Python 3.11 or 
 ```sh
 python3 -m venv .venv && .venv/bin/pip install -r bake/requirements.txt
 npm run today     # what stands today: storeys, dates and missing houses from the register, heights, roofs and bridges from the surface of 2024
-npm run photo     # downloads the aerial photo (about 90 pictures) and measures colours in it
+npm run photo     # downloads the aerial photo (about 90 pictures) and measures colours and chimneys in it
 npm run land      # the ground without the houses, the country around, trees
 npm run bake      # houses and the buildings modelled by hand
 npm run check     # must pass before anything is published
@@ -120,7 +122,7 @@ Every change of `main` goes to the web by itself (`.github/workflows/web.yml`).
 
 ## Using the data in another project
 
-Take a tagged version, so that a later change here does not move your town. Paths, origins, the names of nodes and the ids of houses (`w…` and `r…` are OpenStreetMap ways and relations, `b…` buildings of the register and `z…` buildings of ZABAGED) stay the same within a version 0.x; a change of them is written in the message of the tag.
+Take a tagged version, so that a later change here does not move your town. Paths, origins, the names of nodes and the ids of houses (`w…` and `r…` are OpenStreetMap ways and relations, `b…` buildings of the register, `z…` buildings of ZABAGED and `z…_1` the part of one which stands on no other plan) stay the same within a version 0.x; a change of them is written in the message of the tag.
 
 ## Opening the models
 
@@ -141,7 +143,7 @@ npx @gltf-transform/cli png plain.glb plain.glb --formats "*"
 | Models in `assets/` and pictures in `previews/` | [CC BY 4.0](LICENSE), © Tomáš Kalina |
 | Data: `map/town.json`, `map/trees.json`, `map/bridges.json`, `assets/world.json`, `assets/<zone>/world.json`, `assets/worldmap.json` | [ODbL 1.0](LICENSE-DATA) |
 | The built town in `web/public/town/` | its data in `.json` files [ODbL 1.0](LICENSE-DATA), its models and pictures [CC BY 4.0](LICENSE) |
-| `map/ground.i16`, `map/ground.json`, `map/looks.json`, `map/lean.json`, `map/register.json`, `map/surface.json`, `map/crowns.json` | [CC BY 4.0](LICENSE), from ČÚZK data |
+| `map/ground.i16`, `map/ground.json`, `map/looks.json`, `map/lean.json`, `map/register.json`, `map/surface.json`, `map/crowns.json`, `map/chimneys.json` | [CC BY 4.0](LICENSE), from ČÚZK data |
 | Scripts: `map/*.py`, `bake/`, `web/`, `check/` | [MIT](LICENSE-CODE) |
 
 If you use the models, please credit them like this:
@@ -167,7 +169,7 @@ Does a house look wrong? Open an issue with its address and, if you can, your ow
 
 ## Česky
 
-Skutečná Česká Třebová ve 3D: celé město i s Parníkem a Lhotkou, asi 6 850 domů, kůlen a přístřešků, ulice, mosty, stromy i kopce okolo a prohlížeč, ve kterém se dá nad městem létat a chodit po něm.
+Skutečná Česká Třebová ve 3D: celé město i s Parníkem a Lhotkou, asi 7 450 domů, přístaveb, kůlen a přístřešků, ulice, mosty, stromy i kopce okolo a prohlížeč, ve kterém se dá nad městem létat a chodit po něm.
 
 **Patří sem jen to, co je skutečné.** Domy stojí na svých půdorysech, výšky a střechy změřil laser a letecké snímky a na střechách i na zemi leží letecká fotka města z 23. června 2024. Kde data chybí, je vidět jen prostý náznak a tlačítko „Co je skutečné“ ho obarví fialově. Podzemí, vymyšlené hospody a další věci vymyšlené pro hru tu nejsou.
 

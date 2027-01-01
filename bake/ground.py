@@ -26,6 +26,8 @@ def sweeps():
         for a, b in zip(P, np.roll(P, -1, 0)):                     # each wall with the shade of its lean, then the roof itself
             out.append([a, b, b + k * high, a + k * high])
         out.append(P); out.append(P + k * high); out.append(P + k * high * 0.6)
+    for c in json.load(open(f"{ROOT}/map/chimneys.json")):        # a chimney with its aerials, from its foot to the top the photo shows
+        a, b = np.array(c["at"]), np.array(c["tip"]); d = (b - a) / np.hypot(*(b - a)); s = np.array([-d[1], d[0]]); w = c["wide"][0] / 2 + (1.2 if c["h"] < 40 else 2.4); out.append([a - d * w - s * w, a - d * w + s * w, b + d * w + s * w, b + d * w - s * w])
     return out
 def fill(im, hole):
     """push and pull: every missing pixel gets the mean of the nearest level of detail which still knows something"""

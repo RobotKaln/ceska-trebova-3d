@@ -88,18 +88,23 @@ function ask(px, py) {
 }
 const glow = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: '#ffb03b', transparent: true, opacity: 0.42, depthWrite: false, side: THREE.DoubleSide })); scene.add(glow); glow.visible = false
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`)
+/** the card of what one tapped: its name, a street near it, and [what, how much] */
+function card(title, road, rows) {
+  $('card').innerHTML = `<button class="close" aria-label="Zavřít">×</button><h2>${esc(title)}</h2>${road ? `<p>u ulice ${esc(road)}</p>` : ''}<dl>${rows.map(([a, c]) => `<dt>${a}</dt><dd>${c}</dd>`).join('')}</dl>`; $('card').hidden = false; $('card').querySelector('.close').onclick = () => show(null)
+}
 const metres = (v) => `${String(v).replace('.', ',')} m`
 function showBridge(b) {
   show(null); chosen = b; glow.visible = true; const s = new THREE.Shape(); for (let i = 0; i < b.pts.length; i += 2) s[i ? 'lineTo' : 'moveTo'](b.pts[i], b.pts[i + 1]); glow.geometry.dispose(); glow.geometry = new THREE.ExtrudeGeometry(s, { depth: b.top - b.low + b.thick + 0.5, bevelEnabled: false }).rotateX(-Math.PI / 2); glow.position.y = b.low - b.thick - 0.1
   const road = street(...b.at, 30), rows = [['Nad zemí', b.guess ? `<span class="guess">asi ${metres(b.high)}, most zakrývají stromy</span>` : `nejvýš ${metres(b.high)}, změřené z letadla`], ['Délka', `asi ${b.long} m mezi břehy`], ['Šířka', b.guess ? '<span class="guess">odhadnutá</span>' : metres(b.wide)], ['Povrch', b.hidden ? '<span class="guess">na fotce není vidět</span>' : 'skutečná fotka'], ['Boky a opěry', '<span class="guess">jen náčrt, zábradlí a pilíře chybějí</span>']]
-  $('card').innerHTML = `<button class="close" aria-label="Zavřít">×</button><h2>${{ foot: 'Lávka', road: 'Most', rail: 'Železniční most' }[b.for]}</h2>${road ? `<p>u ulice ${esc(road)}</p>` : ''}<dl>${rows.map(([a, c]) => `<dt>${a}</dt><dd>${c}</dd>`).join('')}</dl>`; $('card').hidden = false; $('card').querySelector('.close').onclick = () => show(null)
+  card({ foot: 'Lávka', road: 'Most', rail: 'Železniční most' }[b.for], road, rows)
 }
 function show(h) {
   chosen = h; glow.visible = !!h; dirty = true; $('card').hidden = !h; if (!h) return
   const s = new THREE.Shape(); for (let i = 0; i < h.pts.length; i += 2) s[i ? 'lineTo' : 'moveTo'](h.pts[i], h.pts[i + 1]); glow.geometry.dispose(); glow.geometry = new THREE.ExtrudeGeometry(s, { depth: (h.high ?? 3) + 1.2, bevelEnabled: false }).rotateX(-Math.PI / 2); glow.position.y = h.base - 0.4
+  if (h.what) { const rows = [['Výška', { map: `${metres(h.high)} podle mapy ČÚZK`, surface: `${metres(h.high)}, změřená z letadla`, photo: `<span class="guess">asi ${Math.round(h.high)} m, podle náklonu na fotce</span>` }[h.how]], ...(h.wide ? [['Průměr', h.wide[0] === h.wide[1] ? metres(h.wide[0]) : `dole ${metres(h.wide[0])}, nahoře ${metres(h.wide[1])}`]] : []), ['Barva', 'skutečná, z fotky'], ['Chybějí', 'antény a plošiny']]; return card(h.what, street(...h.at, 60), rows) }
   const made = h.src & 4, rows = []; if (h.high) rows.push(['Výška', h.src & 16 ? '<span class="guess">neznáme, dům je novější než měření</span>' : h.src & 8 ? '<span class="guess">neznáme, stavbu zakrývá strom nebo soused</span>' : `${String(h.high).replace('.', ',')} m, změřená laserem nebo z letadla`]); if (h.levels) rows.push(['Podlaží', h.levels]); if (h.since) rows.push(['Postaveno', h.since])
   rows.push(['Střecha', made ? 'vymodelovaná ručně' : h.src & 16 ? '<span class="guess">neznáme, na fotce z června 2024 ještě není</span>' : h.src & 1 ? 'změřený tvar, skutečná fotka' : 'skutečná fotka, <span class="guess">tvar odhadnutý</span>']); if (h.src & 32) rows.push(['Stěny', 'žádné, jen střecha na sloupcích']); else rows.push(['Stěny', made ? 'vymodelované ručně podle fotek' : h.src & 2 ? 'skutečná barva z fotky' : '<span class="guess">barvu zatím neznáme</span>'])
-  const road = h.street || street(...h.at, 40); $('card').innerHTML = `<button class="close" aria-label="Zavřít">×</button><h2>${h.no ? `${esc(h.street ?? '')} ${esc(h.no)}`.trim() : 'Budova bez čísla'}</h2>${!h.no && road ? `<p>u ulice ${esc(road)}</p>` : ''}<dl>${rows.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl>`; $('card').querySelector('.close').onclick = () => show(null)
+  card(h.no ? `${h.street ?? ''} ${h.no}`.trim() : 'Budova bez čísla', !h.no && (h.street || street(...h.at, 40)), rows)
 }
 
 // ---- looking for a street, a number, a place ----

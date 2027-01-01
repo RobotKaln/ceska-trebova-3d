@@ -12,12 +12,15 @@ const read = (f) => JSON.parse(fs.readFileSync(path.join(ROOT, f), 'utf8'))
 export const town = read('map/town.json'), trees = read('map/trees.json'), looks = read('map/looks.json'), lean = read('map/lean.json')
 // ---- the houses which stand, with what is known better than in the map: the surface of the day of the photo, the floors of the register ----
 const surface = read('map/surface.json'), register = read('map/register.json')
+const green = (c) => { if (!c) return false; const [r, g, b] = [1, 3, 5].map((k) => Number.parseInt(c.slice(k, k + 2), 16)); return g >= Math.max(r, b) + 2 }
 // a reservoir buried under the trees of Javorka is a building only for the register
 town.houses = town.houses.filter((h) => h.id !== 'w279713459' && !surface[h.id]?.gone)
 for (const h of town.houses) {
   const s = surface[h.id] ?? {}, [floors, done] = register[h.id] ?? []
   if (floors) h.tags['building:levels'] = String(floors); if (done) h.tags.start_date = done
   if (s.roof) { h.roof = s.roof; h.h = s.h; h.hm = s.hm; h.fine = true }
+  // the shape of its roof is not known, and where the photo shows leaves it is a tree that was measured
+  if (s.why === 'middle' && !looks[h.id]?.leaves && !green(looks[h.id]?.roof)) h.h = h.hm = s.hm
   // finished after the photo: nobody has measured it and the photo shows what was there before
   if (s.new) { const garage = /^garages?$/.test(h.tags.building), n = Number.parseInt(h.tags['building:levels'], 10) || 1; h.h = h.hm = garage ? 2.8 : 0.6 + 3.2 * n; h.roof = null; h.guessed = h.unseen = true; delete looks[h.id] }
 }
