@@ -35,6 +35,7 @@ const inset = (r, d) => r.map((b, i) => {
 /** walls nobody has measured the colour of: one plain plaster for all, so that nobody takes it for the real one */
 export const PLAIN = [0.86, 0.83, 0.765]
 const THICK = 0.2
+const holds = (r, [x, y]) => r.reduce((odd, a, i) => { const b = r[(i + 1) % r.length]; return a[1] > y !== b[1] > y && x < ((b[0] - a[0]) * (y - a[1])) / (b[1] - a[1]) + a[0] ? !odd : odd }, false)
 
 /**
  * `town` answers ground(x, y), who(x, y) and eave(index); `put(kind, points, normal-ish, colour)` takes a convex face,
@@ -69,6 +70,16 @@ export function house(h, me, { ground, who, eave: eaveOf }, wallColour, roofColo
     const mean = h.fine ? (h.roof[3] + h.roof[4]) / 2 : h.base + clamp(h.h ?? 3, 2.6, 8), z = (p) => (rise ? lid1(p) : mean) - 0.2, faces = ShapeUtils.triangulateShape(ring.map(([x, y]) => new Vector2(x, y)), [])
     for (const t of faces) { roof(t.map((i) => [...ring[i], z(ring[i]) + 0.2])); trim(t.map((i) => [...ring[i], z(ring[i])]), [0, 0, -1], under) }
     ring.forEach((a, i) => { const b = ring[(i + 1) % ring.length]; trim([[...a, z(a)], [...b, z(b)], [...b, z(b) + 0.2], [...a, z(a) + 0.2]], [b[1] - a[1], a[0] - b[0], 0]) })
+    // the posts are a sketch too: one row under a narrow roof, two under a wide one
+    if (!plain) {
+      const k = ring.reduce((m, p, i) => (len(p, ring[(i + 1) % ring.length]) > len(ring[m], ring[(m + 1) % ring.length]) ? i : m), 0), q = ring[(k + 1) % ring.length], l = len(ring[k], q), u = [(q[0] - ring[k][0]) / l, (q[1] - ring[k][1]) / l], v = [-u[1], u[0]]
+      const [[u0, u1], [v0, v1]] = [u, v].map((d) => { const a = ring.map((p) => p[0] * d[0] + p[1] * d[1]); return [Math.min(...a), Math.max(...a)] }), steps = Math.max(1, Math.ceil((u1 - u0 - 1.4) / 7)), w = 0.1
+      for (const c of v1 - v0 < 5 ? [(v0 + v1) / 2] : [v0 + 0.7, v1 - 0.7]) for (let i = 0; i <= steps; i++) {
+        const d = u1 - u0 < 2 ? (u0 + u1) / 2 : u0 + 0.7 + ((u1 - u0 - 1.4) * i) / steps, p = [u[0] * d + v[0] * c, u[1] * d + v[1] * c]; if (!holds(ring, p) || who(...p) >= 0) continue
+        const foot = ground(...p) - 0.2, at = (a, b) => [p[0] + u[0] * a * w + v[0] * b * w, p[1] + u[1] * a * w + v[1] * b * w]
+        for (const [a, b, n] of [[[-1, -1], [1, -1], [-v[0], -v[1]]], [[1, -1], [1, 1], u], [[1, 1], [-1, 1], v], [[-1, 1], [-1, -1], [-u[0], -u[1]]]]) { const [e, f] = [at(...a), at(...b)]; trim([[...e, foot], [...f, foot], [...f, z(f)], [...e, z(e)]], [...n, 0]) }
+      }
+    }
     return { eave: mean, ridge: mean, flat: true }
   }
 

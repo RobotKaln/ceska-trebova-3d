@@ -39,6 +39,7 @@ The viewer has a button *Co je skutečné*, which tints every guess violet.
 | Roofs and ground | the picture: aerial photo, 12.5 cm a pixel | |
 | Walls | the colour of 325 houses, seen where the photo leans | the colour of all the others: one and the same plaster |
 | Windows | the number of floors, from the height | their place on the wall; the viewer can hide them |
+| Roofs on posts | plan, height | where the posts stand |
 | Trees | place, height, width, colour | their kind and the shape of the crown |
 | Well-known buildings | modelled by hand after photos, on their real plans | small details |
 
