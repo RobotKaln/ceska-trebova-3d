@@ -16,7 +16,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT, EDGE, K = f"{ROOT}/cache/ground", 16, 8                     # metres around the tile taken into account; pixels a metre
 def sweeps():
     """for each house the ring which covers it on the photo with everything between its foot and its leaning roof"""
-    houses = json.load(open(f"{ROOT}/map/town.json"))["houses"]; L = json.load(open(f"{ROOT}/cache/lean.json")); F, places = L["height"], np.array(L["places"])
+    houses = json.load(open(f"{ROOT}/map/town.json"))["houses"]; L = json.load(open(f"{ROOT}/map/lean.json")); F, places = L["height"], np.array(L["places"])
     mid = np.array([np.mean(h["pts"], 0) for h in houses]); known = [i for i, h in enumerate(houses) if h["id"] in L["houses"]]; out = []
     for i, h in enumerate(houses):
         near = i if h["id"] in L["houses"] else known[int(np.hypot(*(mid[known] - mid[i]).T).argmin())]

@@ -50,7 +50,10 @@ dialog h2 { margin: 0 0 8px; font-size: 22px; line-height: 1.2 } dialog h3 { mar
 dialog form { text-align: right } dialog form button { background: var(--ink); color: #fff }
 body.walking header, body.walking #tour { display: none }
 @media (max-width: 640px) {
-  #card { top: auto; right: 0; left: 0; bottom: 0; width: auto; border-radius: 16px 16px 0 0; padding-bottom: calc(18px + env(safe-area-inset-bottom)); z-index: 4 }
-  header { right: var(--gap); width: auto } #bar button { padding: 0 11px } #source { bottom: auto; top: 2px }
+  header { right: var(--gap); width: auto }
+  #bar { bottom: calc(22px + env(safe-area-inset-bottom)) } #bar button { padding: 0 11px }
+  #tour { bottom: calc(78px + env(safe-area-inset-bottom)) }
+  #card { top: auto; left: var(--gap); width: auto; bottom: calc(86px + env(safe-area-inset-bottom)) }
+  body:has(#card:not([hidden])) #tour { display: none }
+  #source { right: 0; left: 0; text-align: center }
 }
-@media (prefers-color-scheme: dark) { :root { --paper: #f6f3ecf2 } }

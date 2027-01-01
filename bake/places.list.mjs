@@ -3,7 +3,16 @@ export const HANDMADE = new Set((
   // the church, the town halls, the museum and the new bank on the square, the school, the deanery
   'w62195676 w62196293 w62195476 w967654000 r966890 w62196212 w62196271 w62196467 w62195834 w62196478 w62196363 ' +
   // Vyskočilova vila; the chapel and the gallery house in Moravská; the clinic; Javorka
-  'w62196462 w763081731 w62195968 w62195914 w279714058 w279712821 w279713459 w62191283 w62189657 ' +
+  'w62196462 w763081731 w62195968 w62195914 w279714058 w279712821 w62191283 ' +
   // the rotunda with its gate and bell tower
   'w62196325 w485787161 w485787160'
 ).split(' '))
+
+/** Only the front of these two is modelled, the plain house goes on behind it: the line of the front, its depth, the eaves and the ridge. */
+export const BEHIND = { w62196130: { front: [[-36.4, 33.1], [-27.1, 43.9]], deep: 13, eave: 10.3, ridge: 17.8 }, w62196472: { front: [[-52.3, 13.9], [-44.4, 23.5]], deep: 13.5, eave: 10.4, ridge: 14.5 } }
+/** the part of a ring which lies more than `deep` behind the line */
+export function behind(ring, { front: [a, b], deep }) {
+  const l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = [-(b[1] - a[1]) / l, (b[0] - a[0]) / l], off = (p) => (p[0] - a[0]) * n[0] + (p[1] - a[1]) * n[1] - deep, out = []
+  ring.forEach((p, i) => { const q = ring[(i + 1) % ring.length], u = off(p), v = off(q); if (u >= 0) out.push(p); if (u * v < 0) { const k = u / (u - v); out.push([p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k]) } })
+  return out
+}

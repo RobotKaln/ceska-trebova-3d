@@ -2,8 +2,9 @@
 
     .venv/bin/python bake/looks.py
 
-Needs cache/photo (photo.py) and cache/lean.json (lean.py). Writes map/looks.json: {house: {roof, wall, sure}}, colours as
-#rrggbb by daylight; `wall` is missing where no wall of the house can be seen, `sure` (0…1) says how much of it was.
+Needs cache/photo (photo.py) and map/lean.json (lean.py). Writes map/looks.json: {house: {roof, wall, sure}}, colours as
+#rrggbb by daylight; `wall` is missing where no wall of the house can be seen, `sure` (0…1) says how much of it was;
+`leaves` marks a small building which the photo shows under the crown of a tree (its measured height is the tree).
 """
 import json, os
 from functools import lru_cache
@@ -35,18 +36,21 @@ def within(ring, q):
     return inn
 
 def main():
-    houses = json.load(open(f"{ROOT}/map/town.json"))["houses"]; L = json.load(open(f"{ROOT}/cache/lean.json"))
+    houses = json.load(open(f"{ROOT}/map/town.json"))["houses"]; L = json.load(open(f"{ROOT}/map/lean.json"))
     F, places = L["height"], np.array(L["places"]); mid = np.array([np.mean(h["pts"], 0) for h in houses])
     known = [i for i, h in enumerate(houses) if h["id"] in L["houses"]]
     pic = [L["houses"].get(h["id"]) if h["id"] in L["houses"] else L["houses"][houses[known[int(np.hypot(*(mid[known] - mid[i]).T).argmin())]]["id"]] for i, h in enumerate(houses)]
     lean = (mid - places[pic]) / F
     boxes = [(np.min(h["pts"], 0) - 2, np.max(h["pts"], 0) + 2) for h in houses]; lo, hi = np.array([b[0] for b in boxes]), np.array([b[1] for b in boxes])
-    roofs, walls = {}, []
+    roofs, walls, leaves = {}, [], set()
     for a, h in enumerate(houses):
         R = np.array(h["pts"], float); g = (h["base"] + h["top"]) / 2; k = lean[a]
         eave, ridge = (h["roof"][3] - g, h["roof"][4] - g) if h["roof"] else (max(2.2, (h["hm"] or 3) * 0.9), h["h"] or 3)
         s = np.stack(np.meshgrid(np.arange(R[:, 0].min(), R[:, 0].max(), 0.4), np.arange(R[:, 1].min(), R[:, 1].max(), 0.4)), -1).reshape(-1, 2); s = s[within(R, s)]
         if len(s):
+            if len(s) * 0.16 < 60:
+                c = rgb(s) ** (1 / 2.2); c = c[np.isfinite(c[:, 0])]
+                if len(c) and (c[:, 1] > c[:, 0] * 1.06).mean() > 0.63: leaves.add(h["id"])
             c = rgb(s + k * (eave + ridge) / 2); c = c[np.isfinite(c[:, 0])]
             if len(c): l = light(c); roofs[h["id"]] = np.median(c[l >= np.percentile(l, 35)], 0)        # without the side in the shade
         # a wall is seen where the roof leans away from it
@@ -87,6 +91,7 @@ def main():
         if f:
             w = np.array([x[0] for x in f]); sure = float(np.clip(w.sum() / 25, 0, 1))
             if w.sum() > 5: o["wall"], o["sure"] = code((np.array([x[1] for x in f]) * w[:, None]).sum(0) / w.sum()), round(sure, 2)
+        if h["id"] in leaves: o["leaves"] = 1
         out[h["id"]] = o
     json.dump(out, open(f"{ROOT}/map/looks.json", "w"), separators=(",", ":"))
     print(len(out), "houses,", sum("wall" in o for o in out.values()), "with the colour of their walls")

@@ -8,7 +8,18 @@ import { fileURLToPath } from 'node:url'
 
 export const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), OUT = path.join(ROOT, 'web/public/town')
 const read = (f) => JSON.parse(fs.readFileSync(path.join(ROOT, f), 'utf8'))
-export const town = read('map/town.json'), trees = read('map/trees.json'), looks = read('map/looks.json'), lean = read('cache/lean.json')
+export const town = read('map/town.json'), trees = read('map/trees.json'), looks = read('map/looks.json'), lean = read('map/lean.json')
+// a reservoir buried under the trees of Javorka is a building only for the register
+town.houses = town.houses.filter((h) => h.id !== 'w279713459')
+
+// ---- measured, but not the house: over a small building the laser saw the crown of a tree or the eaves of a neighbour ----
+const sizeOf = (r) => Math.abs(r.reduce((s, a, i) => { const b = r[(i + 1) % r.length]; return s + a[0] * b[1] - b[0] * a[1] }, 0)) / 2
+for (const h of town.houses) {
+  const garage = /^garages?$/.test(h.tags.building), most = garage ? 4.5 : 6
+  if (!(h.h > most) || sizeOf(h.pts) > 48 || !(looks[h.id]?.leaves || h.h > 2.2 * h.hm || (garage && h.hm <= 4))) continue
+  h.h = h.hm >= 2.2 && h.hm <= most - 0.5 ? h.hm : 2.8; h.hm = h.h; h.roof = null; h.guessed = true
+}
+
 export const TILE = 128, BOX = { x0: -1280, y0: -1024, x1: 896, y1: 768 }
 export const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), round = (v, k = 100) => Math.round(v * k) / k
 export const middle = (r) => [0, 1].map((k) => r.reduce((s, p) => s + p[k], 0) / r.length)

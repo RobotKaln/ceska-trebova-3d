@@ -4,7 +4,7 @@
 
 A point `h` metres above the ground is drawn at p + k·h. The photo is put together from several pictures, and on each of
 them everything leans away from the place the plane was above: k = (p - place) / height of the flight. The outlines of
-the roofs tell where these places were. Writes cache/lean.json: the height, the places and the picture of each house.
+the roofs tell where these places were. Writes map/lean.json: the height, the places and the picture of each house.
 """
 import json, os
 import numpy as np
@@ -86,7 +86,7 @@ def planes(who, where, high, maps, weight):
             tries = [nadirs[m] + np.array([a, b]) * step for a in range(-2, 3) for b in range(-2, 3)]; nadirs[m] = max(tries, key=lambda c: score(c, f)[mine == m].sum())
         f = max([f + d * step * 2 for d in range(-3, 4)], key=lambda q: sum(score(c, q)[mine == m].sum() for m, c in enumerate(nadirs)))
     S = np.stack([score(c, f) for c in nadirs]); mine = (S @ near.T).argmax(0)
-    json.dump({"height": round(f), "places": [[round(v, 1) for v in c] for c in nadirs], "houses": {w: int(m) for w, m in zip(who, mine)}}, open(f"{ROOT}/cache/lean.json", "w"))
+    json.dump({"height": round(f), "places": [[round(v, 1) for v in c] for c in nadirs], "houses": {w: int(m) for w, m in zip(who, mine)}}, open(f"{ROOT}/map/lean.json", "w"))
     k = (where - np.array(nadirs)[mine]) / f; fit = S[mine, rows] / weight
     print(f"{len(who)} houses on {len(nadirs)} pictures from {f:.0f} m, lean {np.percentile(np.hypot(*k.T), [5, 50, 95]).round(2)}, fit {np.percentile(fit, [5, 25, 50, 95]).round(2)}")
     for m, c in enumerate(nadirs): print("  ", c.round(), (mine == m).sum())

@@ -12,8 +12,8 @@ export const TILE = 128, BOX = { x0: -1280, y0: -1024, x1: 896, y1: 768 }, FAR =
 export const SUN = new THREE.Vector3(0.78, 0.6, 0.14).normalize()
 const url = (f) => `${import.meta.env.BASE_URL}town/${f}`, json = (f) => fetch(url(f)).then((r) => r.json())
 const SKY = new THREE.Color('#c9d8e4'), cols = (BOX.x1 - BOX.x0) / 2 + 1, rows = (BOX.y1 - BOX.y0) / 2 + 1
-/** how the picture is developed: the raw photo is flat, a little blue, and its shadows are deep and very blue */
-const develop = `float l = dot(diffuseColor.rgb, vec3(.3,.59,.11)), dusk = 1. - smoothstep(.02, .2, l); vec3 c = mix(vec3(l), diffuseColor.rgb, 1.22 - .55 * dusk) * mix(vec3(1.16,1.12,1.06), vec3(1.95,1.72,1.36), dusk); diffuseColor.rgb = clamp(c, 0., 1.);`
+/** how the picture is developed: in the raw photo sunlit asphalt and paving are 10 to 20 % too red and the shadows deep and very blue */
+const develop = `float l = dot(diffuseColor.rgb, vec3(.3,.59,.11)), dusk = 1. - smoothstep(.02, .2, l); vec3 c = mix(vec3(l), diffuseColor.rgb, 1.22 - .55 * dusk) * mix(vec3(1.02,1.13,1.13), vec3(1.85,1.72,1.40), dusk); diffuseColor.rgb = clamp(c, 0., 1.);`
 /** 1 while the viewer shows what is measured and what is a guess */
 const honest = { value: 0 }
 const GUESS = 'vec3(.62,.50,.86)'
@@ -86,41 +86,42 @@ export async function open(scene, progress) {
   }
   for (const p of places) p.at = new THREE.Vector3(p.x, p.z, -p.y)
   const marks = new THREE.Group(); scene.add(marks)
-  async function place(p) { p.busy = true; const { scene: g } = await loader.loadAsync(url(`places/${p.zone}.glb`)); g.position.copy(p.at); g.updateMatrixWorld(true); g.traverse((o) => { if (o.isMesh) daylight(o.material) }); marks.add(g); p.group = g }
+  async function place(p) { const { scene: g } = await loader.loadAsync(url(`places/${p.zone}.glb`)); g.position.copy(p.at); g.updateMatrixWorld(true); g.traverse((o) => { if (o.isMesh) daylight(o.material) }); marks.add(g); p.group = g }
 
   // ---- trees: where the lidar saw them, as high and wide as it measured; what kind they are nobody knows ----
   const groves = plant(trees, ground, scene)
 
   // ---- what is loaded and how finely, by the distance of the camera ----
   const eye = new THREE.Vector3(); let running = 0
-  const job = (o, f) => { o.busy = true; running++; f().catch((e) => console.warn(String(e))).finally(() => { o.busy = false; running--; state.dirty = true }) }
+  // what fails is tried three times, each time later, and then left out: the rest of the town must not wait for it
+  const job = (o, f) => { o.busy = true; running++; f().then(() => { o.fails = 0 }, (e) => { console.warn(String(e)); o.fails = (o.fails ?? 0) + 1; o.rest = performance.now() + 2000 * o.fails ** 2 }).finally(() => { o.busy = false; running--; state.dirty = true }) }, idle = (o) => !o.busy && !(o.fails > 2) && !(o.rest > performance.now())
   function update(camera) {
     eye.copy(camera.position); const up = Math.max(0, eye.y - ground(eye.x, -eye.z)), away = (o) => Math.hypot(Math.max(0, Math.abs(o.x - eye.x) - TILE / 2), Math.max(0, Math.abs(o.y + eye.z) - TILE / 2), up * 0.9)
     for (const b of blocks) { b.d = away(b); if (b.windows) b.windows.visible = !honest.value && b.d < 620 }
     for (const l of lands) l.d = away(l)
-    for (const g of groves) g.visible = Math.hypot(g.userData.x - eye.x, g.userData.y + eye.z) < 2600
+    for (const g of groves) { const d = Math.hypot(g.userData.x - eye.x, g.userData.y + eye.z); g.visible = d < 2600; g.userData.detail(d + up < 330) }
     if (running > 5) return
-    for (const p of places) if (!p.busy) { place(p).then(() => { state.dirty = true }); return }
-    for (const b of blocks.filter((b) => !b.busy).sort((a, c) => a.d - c.d)) {
+    for (const p of places) if (!p.group && idle(p)) { job(p, () => place(p)); return }
+    for (const b of blocks.filter(idle).sort((a, c) => a.d - c.d)) {
       if (running > 5) return
       if (!b.group) { job(b, () => raise(b)); continue }
       const want = b.d < 260 ? 3 : b.d < 750 ? 2 : 1
       if (want > b.level || (want < b.level && b.d > [0, 0, 950, 420][b.level])) job(b, async () => { const t = await picture(`${b.file}.webp`, [0, 200, 640, 1536][want], 'none'); b.roof.map?.dispose(); const fresh = !b.roof.map; b.roof.map = t; b.roof.color.set(0xffffff); if (fresh) b.roof.needsUpdate = true; b.level = want })
     }
-    for (const l of lands.filter((l) => !l.busy).sort((a, c) => a.d - c.d)) {
+    for (const l of lands.filter(idle).sort((a, c) => a.d - c.d)) {
       if (running > 5) return
       const want = l.d < 240 ? 2 : l.d < 620 ? 1 : 0
       if (want > l.level) job(l, async () => { const t = await picture(`ground/${l.i}_${l.j}.webp`, want > 1 ? 1024 : 448); if (l.near) { l.near.material.map.dispose(); l.near.material.map = t } else { l.near = new THREE.Mesh(patch(l.i, l.j, 2), photo(t)); scene.add(l.near); l.far.visible = false } l.level = want })
       else if (want < l.level && l.d > (l.level > 1 ? 380 : 800)) { scene.remove(l.near); l.near.geometry.dispose(); l.near.material.map.dispose(); l.near.material.dispose(); l.near = null; l.level = 0; l.far.visible = true; state.dirty = true }
     }
   }
-  const state = { ground, houses: lay(houses), names, town, marks, update, dirty: true, get loading() { return running }, get ready() { return blocks.every((b) => b.group) && places.every((p) => p.group) }, honest(on) { honest.value = on ? 1 : 0; for (const g of groves) for (const m of g.children) m.material.color.set(on && m.userData.crown ? '#b9a6e6' : '#ffffff'); state.dirty = true } }
+  const state = { ground, houses: lay(houses), names, town, marks, update, dirty: true, get loading() { return running }, get ready() { return [...blocks, ...places].every((o) => o.group || o.fails > 2) }, honest(on) { honest.value = on ? 1 : 0; state.dirty = true } }
   return state
 }
 
 /** the hand-made models were painted for an evening: by day their colours are paler, metal is dull and no window is lit */
 function daylight(m) {
-  if (m.userData.day) return; m.userData.day = true; if (m.map) m.map.anisotropy = 4; m.emissiveIntensity = 0; m.metalness = Math.min(m.metalness, 0.2); m.roughness = Math.max(m.roughness, 0.6)
+  if (m.userData.day) return; m.userData.day = true; if (m.map) m.map.anisotropy = 4; m.emissiveIntensity = 0; if (/Window|Glass|Glow|Room/.test(m.name)) { m.color.set('#3a4651'); m.userData.glass = true } m.metalness = Math.min(m.metalness, 0.2); m.roughness = Math.max(m.roughness, 0.6)
   m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\nvec3 g = vec3(dot(diffuseColor.rgb, vec3(.3,.59,.11))); diffuseColor.rgb = mix(g, diffuseColor.rgb, .74); diffuseColor.rgb = mix(diffuseColor.rgb, sqrt(diffuseColor.rgb), .28);') }; m.customProgramCacheKey = () => 'day'
 }
 
@@ -133,15 +134,23 @@ function windowMaterial() {
   return new THREE.MeshLambertMaterial({ map: t, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 })
 }
 
-function plant(trees, ground, scene) {
-  // a crown: a lumpy ball, shaded darker below
-  const rough = new THREE.IcosahedronGeometry(1, 1); rough.deleteAttribute('normal'); rough.deleteAttribute('uv'); const ball = mergeVertices(rough), p = ball.attributes.position, shade = new Float32Array(p.count * 3), v = new THREE.Vector3()
+/** where a tree stands, how high and wide it is and its colour are measured; the shape of the crown is a sketch */
+function crown() { const m = new THREE.MeshLambertMaterial({ vertexColors: true }); m.onBeforeCompile = (s) => { s.uniforms.honest = honest; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float honest;').replace('#include <color_fragment>', `#include <color_fragment>\nif (honest > .5) diffuseColor.rgb = mix(diffuseColor.rgb, ${GUESS}, .3);`) }; return m }
+
+/** a crown: a lumpy ball, shaded darker below */
+function crownShape(detail) {
+  const rough = new THREE.IcosahedronGeometry(1, detail); rough.deleteAttribute('normal'); rough.deleteAttribute('uv'); const ball = mergeVertices(rough), p = ball.attributes.position, shade = new Float32Array(p.count * 3), v = new THREE.Vector3()
   for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const k = 1 + 0.13 * Math.sin(v.x * 5.1 + 1) * Math.sin(v.y * 4.3 + 2) + 0.1 * Math.sin(v.z * 6.7 + v.x * 3); p.setXYZ(i, v.x * k, v.y * k, v.z * k); const s = 0.62 + 0.38 * THREE.MathUtils.smoothstep(v.y, -0.9, 0.5); shade.set([s, s, s], i * 3) }
   ball.setAttribute('color', new THREE.BufferAttribute(shade, 3)); ball.computeVertexNormals()
-  const trunk = new THREE.CylinderGeometry(0.6, 1, 1, 6, 1, true).translate(0, 0.5, 0), leaf = new THREE.MeshLambertMaterial({ vertexColors: true }), bark = new THREE.MeshLambertMaterial({ color: '#ffffff' }), cells = new Map(), groves = [], m = new THREE.Matrix4(), q = new THREE.Quaternion(), c = new THREE.Color(), c2 = new THREE.Color(), up = new THREE.Vector3(0, 1, 0)
+  return ball
+}
+
+function plant(trees, ground, scene) {
+  const ball = crownShape(5), coarse = crownShape(1)
+  const trunk = new THREE.CylinderGeometry(0.6, 1, 1, 6, 1, true).translate(0, 0.5, 0), leaf = crown(), bark = new THREE.MeshLambertMaterial({ color: '#ffffff' }), cells = new Map(), groves = [], m = new THREE.Matrix4(), v = new THREE.Vector3(), q = new THREE.Quaternion(), c = new THREE.Color(), c2 = new THREE.Color(), up = new THREE.Vector3(0, 1, 0)
   for (const t of trees) { const k = `${Math.floor(t[0] / 256)},${Math.floor(t[1] / 256)}`; if (!cells.has(k)) cells.set(k, []); cells.get(k).push(t) }
   for (const [key, list] of cells) {
-    const crowns = new THREE.InstancedMesh(ball, leaf, list.length), stems = new THREE.InstancedMesh(trunk, bark, list.length), g = new THREE.Group(), [i, j] = key.split(',').map(Number)
+    const crowns = new THREE.InstancedMesh(coarse, leaf, list.length), stems = new THREE.InstancedMesh(trunk, bark, list.length), g = new THREE.Group(), [i, j] = key.split(',').map(Number)
     list.forEach(([x, y, h, r, red, green, blue], n) => {
       const z = ground(x, y), wide = Math.min(Math.max(r * 1.25, h * 0.2, 1), h * 0.44), low = h * (h > 6 ? 0.24 : 0.12), tall = (h - low) / 2
       q.setFromAxisAngle(up, (n * 2.4) % 6.28); m.compose(v.set(x, z + low + tall, -y), q, new THREE.Vector3(wide, tall, wide)); crowns.setMatrixAt(n, m)
@@ -149,9 +158,9 @@ function plant(trees, ground, scene) {
       c.setRGB(red / 255, green / 255, blue / 255, THREE.SRGBColorSpace).lerp(c2.setRGB(0.1, 0.18, 0.045), 0.5).multiplyScalar(1.75); crowns.setColorAt(n, c)
       const w = 0.05 + h * 0.014; m.compose(v.set(x, z - 0.2, -y), q, new THREE.Vector3(w, low + tall * 0.7, w)); stems.setMatrixAt(n, m); stems.setColorAt(n, c.set('#5d5044'))
     })
-    crowns.userData.crown = true; crowns.computeBoundingSphere(); stems.computeBoundingSphere(); g.add(crowns, stems); g.userData = { x: (i + 0.5) * 256, y: (j + 0.5) * 256 }; scene.add(g); groves.push(g)
+    crowns.computeBoundingSphere(); stems.computeBoundingSphere(); g.add(crowns, stems); g.userData = { x: (i + 0.5) * 256, y: (j + 0.5) * 256, detail(near) { crowns.geometry = near ? ball : coarse } }; scene.add(g); groves.push(g)
   }
-  leaf.color.set('#ffffff'); return groves
+  return groves
 }
 
 /** the plans of the houses, sorted so that one can ask who stands at a place */

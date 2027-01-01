@@ -2,7 +2,7 @@
 
     .venv/bin/python bake/land.py
 
-Needs cache/ground (ground.py) and cache/lean.json (lean.py). Writes web/public/town/: ground.bin.gz, ground.webp, ground/<i>_<j>.webp,
+Needs cache/ground (ground.py) and map/lean.json (lean.py). Writes web/public/town/: ground.bin.gz, ground.webp, ground/<i>_<j>.webp,
 around.bin.gz, around.webp, trees.json. A .bin.gz holds heights as 16-bit steps of one centimetre (the town) or ten (the
 country), row by row from the south-west, each as its difference from the one before. © ČÚZK, CC BY 4.0, changed.
 """
@@ -56,7 +56,7 @@ def country(z, z0):
 def crowns():
     """each tree of map/trees.json with the colour of its crown: [x, y, height, radius, r, g, b]"""
     from looks import rgb
-    L = json.load(open(f"{ROOT}/cache/lean.json")); H = {h["id"]: np.mean(h["pts"], 0) for h in json.load(open(f"{ROOT}/map/town.json"))["houses"]}; ids = list(L["houses"]); mid = np.array([H[i] for i in ids]); pic = np.array([L["houses"][i] for i in ids]); places = np.array(L["places"]); out = []
+    L = json.load(open(f"{ROOT}/map/lean.json")); H = {h["id"]: np.mean(h["pts"], 0) for h in json.load(open(f"{ROOT}/map/town.json"))["houses"]}; ids = list(L["houses"]); mid = np.array([H[i] for i in ids]); pic = np.array([L["houses"][i] for i in ids]); places = np.array(L["places"]); out = []
     spot = np.random.default_rng(1).uniform(-1, 1, (60, 2)); spot = spot[np.hypot(*spot.T) < 1]
     for x, y, h, r in sorted(json.load(open(f"{ROOT}/map/trees.json")), key=lambda t: (t[0] // TILE, t[1] // TILE)):
         p = np.array([x, y], float); k = (p - places[pic[np.hypot(*(mid - p).T).argmin()]]) / L["height"]; c = rgb(p + k * h * 0.75 + spot * min(r, 4) * 0.8); c = c[np.isfinite(c[:, 0])]
