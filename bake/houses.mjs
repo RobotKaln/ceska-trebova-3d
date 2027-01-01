@@ -38,12 +38,13 @@ const THICK = 0.2
 
 /**
  * `town` answers ground(x, y), who(x, y) and eave(index); `put(kind, points, normal-ish, colour)` takes a convex face,
- * `kind` is roof | wall | window. Answers what the house ended up with, for its card.
+ * `kind` is roof | wall | window. Answers what the house ended up with, for its card. `plain` leaves only walls and the
+ * planes of the roof: the house as one sees it from afar.
  */
-export function house(h, me, { ground, who, eave: eaveOf }, wallColour, roofColour, put) {
+export function house(h, me, { ground, who, eave: eaveOf }, wallColour, roofColour, put, plain = false) {
   let ring = h.pts.slice(); if (len(ring[0], ring.at(-1)) < 0.01) ring.pop()
   if (area(ring) < 0) ring.reverse()
-  ring = simple(ring, 0.12)
+  ring = simple(ring, plain ? 0.5 : 0.12)
   const size = area(ring), tag = h.tags.building ?? 'yes'
   if (ring.length < 3 || size < 4) return null
   const garage = /^garages?$|carport/.test(tag), hall = /industrial|warehouse|retail|transportation|manufacture|hangar/.test(tag) && size > 220, small = garage || size < 30
@@ -58,7 +59,7 @@ export function house(h, me, { ground, who, eave: eaveOf }, wallColour, roofColo
     eave = Math.max(eave, Math.min(ridge - half * 1.2, eave + 6)); ridge = Math.max(ridge, eave + 0.6)
   }
   const edge = roofColour.map((c) => c * 0.62), under = roofColour.map((c) => c * 0.35), shade = (p) => { const s = clamp((p[2] - ground(p[0], p[1]) + 0.1) / 2.4, 0, 1); return 0.7 + 0.3 * s * s * (3 - 2 * s) }
-  const wall = (pts, look) => put('wall', pts, look, pts.map((p) => wallColour.map((c) => c * shade(p)))), trim = (pts, look, c = edge) => put('wall', pts, look, pts.map(() => c)), roof = (pts) => put('roof', pts, [0, 0, 1])
+  const wall = (pts, look) => put('wall', pts, look, pts.map((p) => wallColour.map((c) => c * shade(p)))), trim = (pts, look, c = edge) => plain || put('wall', pts, look, pts.map(() => c)), roof = (pts) => put('roof', pts, [0, 0, 1])
   const lid = (r, z) => { for (const t of ShapeUtils.triangulateShape(r.map(([x, y]) => new Vector2(x, y)), [])) roof(t.map((i) => [...r[i], z])) }
   if (tag === 'roof') {
     // only a roof on posts
@@ -77,13 +78,13 @@ export function house(h, me, { ground, who, eave: eaveOf }, wallColour, roofColo
     if (hidden) continue
     const look = [...n, 0], ga = ground(...a), gb = ground(...b), low = Math.min(ga, gb, h.base) - 0.6, up = eave + (flat ? 0.35 : 0)
     const strip = (za, zb, ya, yb) => wall([[...a, za], [...b, zb], [...b, yb], [...a, ya]], look)
-    if (Math.min(up - ga, up - gb) > 2.8) { strip(low, low, ga + 0.9, gb + 0.9); strip(ga + 0.9, gb + 0.9, ga + 2.4, gb + 2.4); strip(ga + 2.4, gb + 2.4, up, up) } else strip(low, low, up, up)
-    if (flat) { const o = 0.12, A = [a[0] + n[0] * o, a[1] + n[1] * o], B = [b[0] + n[0] * o, b[1] + n[1] * o]; trim([[...A, up - 0.22], [...B, up - 0.22], [...B, up + 0.03], [...A, up + 0.03]], look); roof([[...A, up + 0.03], [...B, up + 0.03], [...b, up + 0.03], [...a, up + 0.03]]) }
+    if (!plain && Math.min(up - ga, up - gb) > 2.8) { strip(low, low, ga + 0.9, gb + 0.9); strip(ga + 0.9, gb + 0.9, ga + 2.4, gb + 2.4); strip(ga + 2.4, gb + 2.4, up, up) } else strip(low, low, up, up)
+    if (flat && !plain) { const o = 0.12, A = [a[0] + n[0] * o, a[1] + n[1] * o], B = [b[0] + n[0] * o, b[1] + n[1] * o]; trim([[...A, up - 0.22], [...B, up - 0.22], [...B, up + 0.03], [...A, up + 0.03]], look); roof([[...A, up + 0.03], [...B, up + 0.03], [...b, up + 0.03], [...a, up + 0.03]]) }
   }
 
   // ---- windows, a sketch ----
   const levels = Number.parseInt(h.tags['building:levels'], 10) || 0
-  if (!small && size > 34) for (const { a, b, l, n, beside, hidden } of edges) {
+  if (!plain && !small && size > 34) for (const { a, b, l, n, beside, hidden } of edges) {
     if (hidden || l < 2.4) continue
     const g = Math.max(ground(...a), ground(...b)), H = eave - g; if (H < 2.1) continue
     const floors = hall ? Math.max(1, Math.floor(H / 4.5)) : clamp(levels && Math.abs(H / levels - 3.1) < 1 ? levels : Math.round(H / 3), 1, 16), rise = H / floors, tall = hall ? Math.min(1.6, rise * 0.4) : Math.min(1.5, rise - 1.15), wide = hall ? 2.6 : 1.1, step = hall ? 4.6 : 2.7

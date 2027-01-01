@@ -20,17 +20,18 @@ export function face(b, pts, look, uv, colour) {
 }
 /** writes `parts` {name: bin}, their places counted from `pivot` [east, north]; `images` {name: webp} */
 export async function write(file, parts, pivot, images = {}) {
-  const doc = new Document().setLogger(new Logger(Logger.Verbosity.WARN)), buffer = doc.createBuffer(), scene = doc.createScene('town'); let count = 0
+  const doc = new Document().setLogger(new Logger(Logger.Verbosity.WARN)), buffer = doc.createBuffer(), scene = doc.createScene('town'); let count = 0, one = null
   doc.createExtension(KHRMeshQuantization).setRequired(true); doc.createExtension(EXTMeshoptCompression).setRequired(true).setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.FILTER })
   const acc = (type, array) => doc.createAccessor().setType(type).setArray(array).setBuffer(buffer)
   for (const [name, b] of Object.entries(parts)) {
     if (!b.p.length) continue
-    const p = new Float32Array(b.p), mat = doc.createMaterial(name).setRoughnessFactor(0.9).setMetallicFactor(0); for (let i = 0; i < p.length; i += 3) { p[i] -= pivot[0]; p[i + 2] += pivot[1] }
-    const prim = doc.createPrimitive().setMaterial(mat).setAttribute('POSITION', acc('VEC3', p)).setAttribute('NORMAL', acc('VEC3', new Float32Array(b.n)))
+    const p = new Float32Array(b.p), mat = (b.n.length || !one ? doc.createMaterial(name) : one).setRoughnessFactor(0.9).setMetallicFactor(0); for (let i = 0; i < p.length; i += 3) { p[i] -= pivot[0]; p[i + 2] += pivot[1] }
+    const prim = doc.createPrimitive().setMaterial(mat).setAttribute('POSITION', acc('VEC3', p))
+    if (b.n.length) prim.setAttribute('NORMAL', acc('VEC3', new Float32Array(b.n)))
     if (b.uv.length) prim.setAttribute('TEXCOORD_0', acc('VEC2', new Float32Array(b.uv)))
     if (b.c.length) prim.setAttribute('COLOR_0', acc('VEC4', Uint8Array.from(b.c, (v) => Math.round(clamp(v, 0, 1) * 255))).setNormalized(true))
     if (images[name]) { doc.createExtension(EXTTextureWebP).setRequired(true); mat.setBaseColorTexture(doc.createTexture(name).setMimeType('image/webp').setImage(new Uint8Array(images[name]))) }
-    scene.addChild(doc.createNode(name).setMesh(doc.createMesh(name).addPrimitive(prim))); count += p.length / 9
+    scene.addChild(doc.createNode(name).setMesh(doc.createMesh(name).addPrimitive(prim))); count += p.length / 9; one = mat
   }
   await doc.transform(weld(), reorder({ encoder: MeshoptEncoder }), quantize({ quantizePosition: 14, quantizeNormal: 8, quantizeTexcoord: 14 }))
   fs.mkdirSync(path.dirname(file), { recursive: true }); await io.write(file, doc)

@@ -29,12 +29,13 @@ for (const [f, list] of [['map/town.json', Object.values(read('map/town.json')).
 
 // ---- the baked town is whole ----
 if (fs.existsSync(at(TOWN))) {
-  const need = ['ground.bin.gz', 'around.bin.gz', 'ground.webp', 'around.webp', 'trees.json', 'houses.json', 'names.json', 'squares.json', 'places.json']; for (const f of need) if (!fs.existsSync(at(`${TOWN}/${f}`))) fault(`${TOWN}/${f} is missing`)
+  const need = ['ground.bin.gz', 'around.bin.gz', 'around.webp', 'houses/far.glb', 'trees.json', 'houses.json', 'names.json', 'squares.json', 'places.json']; for (const f of need) if (!fs.existsSync(at(`${TOWN}/${f}`))) fault(`${TOWN}/${f} is missing`)
   if (!faults.length) {
-    for (const [i, j] of read(`${TOWN}/squares.json`)) for (const e of ['glb', 'webp']) if (!fs.existsSync(at(`${TOWN}/houses/${i}_${j}.${e}`))) fault(`houses/${i}_${j}.${e} is missing`)
+    const { land, houses: built } = read(`${TOWN}/squares.json`); for (const [i, j] of built) for (const e of ['glb', 'webp']) if (!fs.existsSync(at(`${TOWN}/houses/${i}_${j}.${e}`))) fault(`houses/${i}_${j}.${e} is missing`)
     for (const p of read(`${TOWN}/places.json`)) for (const f of [`${p.zone}.glb`, ...(p.roof ? [`${p.zone}_roof.glb`, `${p.zone}_roof.webp`] : [])]) if (!fs.existsSync(at(`${TOWN}/places/${f}`))) fault(`places/${f} is missing`)
-    for (let i = -10; i < 7; i++) for (let j = -8; j < 6; j++) if (!fs.existsSync(at(`${TOWN}/ground/${i}_${j}.webp`))) fault(`ground/${i}_${j}.webp is missing`)
-    const houses = read(`${TOWN}/houses.json`); if (houses.length < 2400) fault(`only ${houses.length} houses`); for (const h of houses) if (!(h.src & 12) && h.high > 60) fault(`house ${h.id} is ${h.high} m high`)
+    for (const [i, j] of land) for (const f of [`ground/${i}_${j}.webp`, `wide/${i >> 3}_${j >> 3}.webp`]) if (!fs.existsSync(at(`${TOWN}/${f}`))) fault(`${f} is missing`)
+    if (land.length < 591) fault(`only ${land.length} squares`)
+    const houses = read(`${TOWN}/houses.json`); if (houses.length < 6000) fault(`only ${houses.length} houses`); for (const h of houses) if (!(h.src & 12) && h.high > 60) fault(`house ${h.id} is ${h.high} m high`)
   }
 }
 

@@ -1,11 +1,12 @@
 /**
  * Bakes the houses of the whole town: map/ and the photo in cache/ -> web/public/town/.
  *   node bake/town.mjs [i,j …]       only these squares
- * One file for each square of 128 m with its roofs (the photo laid on them), walls and sketched windows.
+ * One file for each square of 128 m with its roofs (the photo laid on them), walls and sketched windows, and houses/far.glb
+ * with all houses as one sees them from afar: only walls and roofs in one colour, lit already, a node for each square.
  */
 import fs from 'node:fs'
 import path from 'node:path'
-import { OUT, TILE, address, eave, ground, inTown, leanAt, looks, middle, round, tileOf, town, who } from './map.mjs'
+import { BOX, OUT, SQUARES, TILE, address, eave, ground, inTown, leanAt, looks, middle, round, tileOf, town, who } from './map.mjs'
 import { PLAIN, house } from './houses.mjs'
 import { bin, face, write } from './glb.mjs'
 import { picture } from './picture.mjs'
@@ -39,6 +40,7 @@ if (!only.length) {
 
 const SHARE = process.env.SHARE?.split('/').map(Number), index = []; let triangles = 0, bytes = 0, built = 0
 if (!only.length && !SHARE) fs.rmSync(path.join(OUT, 'houses'), { recursive: true, force: true })
+if (!only.length && !(SHARE?.[0] > 0)) await fromAfar()
 let turn = 0
 for (const [key, list] of squares) {
   const skip = (only.length && !only.includes(key)) || (SHARE && turn++ % SHARE[1] !== SHARE[0])
@@ -64,5 +66,23 @@ for (const [key, list] of squares) {
   triangles += made.count; bytes += made.bytes + fs.statSync(path.join(OUT, `houses/${i}_${j}.webp`)).size; index.push([i, j])
 }
 // the squares which have a file: one with nothing but hand-made houses has none. Of several shares the last one to finish sees them all
-if (!only.length) fs.writeFileSync(path.join(OUT, 'squares.json'), JSON.stringify([...squares.keys()].filter((k) => fs.existsSync(path.join(OUT, `houses/${k.replace(',', '_')}.glb`))).map((k) => k.split(',').map(Number)).sort((a, b) => a[0] - b[0] || a[1] - b[1])))
+if (!only.length) fs.writeFileSync(path.join(OUT, 'squares.json'), JSON.stringify({ tile: TILE, box: BOX, land: SQUARES, houses: [...squares.keys()].filter((k) => fs.existsSync(path.join(OUT, `houses/${k.replace(',', '_')}.glb`))).map((k) => k.split(',').map(Number)).sort((a, b) => a[0] - b[0] || a[1] - b[1]) }))
+/** the houses from afar; what the viewer does to the photo and the light of its lamps are in the colours already */
+async function fromAfar() {
+  const SUN = [0.78, -0.14, 0.6], parts = {}, mix = (a, b, k) => a + (b - a) * k, step = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t) }
+  const develop = (c) => { const l = c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11, dusk = 1 - step(0.02, 0.2, l); return c.map((v, k) => mix(l, v, 1.22 - 0.55 * dusk) * mix([1.02, 1.13, 1.13][k], [1.85, 1.72, 1.4][k], dusk)) }
+  for (const [key, list] of squares) {
+    const b = { p: [], n: [], uv: [], c: [] }
+    for (const n of list) {
+      const h = town.houses[n], look = looks[h.id] ?? {}; if (HANDMADE.has(h.id)) continue
+      const roof = develop(look.roof ? linear(look.roof) : [0.3, 0.28, 0.27]), wall = look.wall ? linear(look.wall) : PLAIN, known = look.wall ? 1 : 0.5, sure = h.roof ? 1 : 0.5, half = BEHIND[h.id]
+      house(half ? { ...h, pts: behind(h.pts, half), roof: [0, h.roof?.[1] ?? 0, h.roof?.[2] ?? null, half.eave, half.ridge] } : h, n, { ground, who, eave }, wall, roof, (kind, pts, dir) => {
+        const u = [0, 1, 2].map((k) => pts[1][k] - pts[0][k]), v = [0, 1, 2].map((k) => pts[2][k] - pts[0][k]), w = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...w) || 1, side = w[0] * dir[0] + w[1] * dir[1] + w[2] * dir[2] < 0 ? -1 : 1, sun = Math.max(0, (side * (w[0] * SUN[0] + w[1] * SUN[1] + w[2] * SUN[2])) / l)
+        const c = kind === 'roof' ? roof.map((q) => q * (0.78 + 0.34 * sun)) : wall.map((q, k) => q * (0.39 + 0.637 * sun * [1, 0.88, 0.72][k])); face(b, pts, dir, null, pts.map(() => [...c, kind === 'roof' ? sure : known]))
+      }, true)
+    }
+    b.n = []; if (b.p.length) parts[key.replace(',', '_')] = b
+  }
+  const made = await write(path.join(OUT, 'houses/far.glb'), parts, [0, 0]); console.log(`from afar: ${made.count} triangles, ${(made.bytes / 1e6).toFixed(1)} MB`)
+}
 console.log(`${built} houses in ${index.length} squares, ${triangles} triangles, ${(bytes / 1e6).toFixed(1)} MB, ${Math.round((Date.now() - t0) / 1000)} s`)

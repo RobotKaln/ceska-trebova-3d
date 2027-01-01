@@ -10,7 +10,7 @@ from concurrent.futures import ProcessPoolExecutor
 import numpy as np
 from PIL import Image, ImageDraw
 from scipy.spatial import ConvexHull
-from frame import X0, X1, Y0, Y1, TILE, tiles
+from frame import TILE, tiles
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT, EDGE, K = f"{ROOT}/cache/ground", 16, 8                     # metres around the tile taken into account; pixels a metre
@@ -45,15 +45,16 @@ def one(ij):
             f = f"{ROOT}/cache/photo/{i + a}_{j + b}.webp"
             if os.path.exists(f): at = ((EDGE + a * TILE) * K, (EDGE - b * TILE) * K); im.paste(Image.open(f), at); known.paste(255, (*at, at[0] + TILE * K, at[1] + TILE * K))
     m = Image.new("L", (n, n)); d = ImageDraw.Draw(m)
-    for p in SWEEPS:
-        if p[:, 0].max() > x0 and p[:, 0].min() < x0 + n / K and p[:, 1].max() > y1 - n / K and p[:, 1].min() < y1:
-            q = [((x - x0) * K, (y1 - y) * K) for x, y in p]; d.polygon(q, fill=255); d.line(q + q[:1], fill=255, width=11)      # the eaves stand out
+    for a in np.nonzero((BOX[:, 2] > x0) & (BOX[:, 0] < x0 + n / K) & (BOX[:, 3] > y1 - n / K) & (BOX[:, 1] < y1))[0]:
+            p = SWEEPS[a]; q = [((x - x0) * K, (y1 - y) * K) for x, y in p]; d.polygon(q, fill=255); d.line(q + q[:1], fill=255, width=11)      # the eaves stand out
     hole = (np.asarray(m) > 0) | (np.asarray(known) == 0); a = np.asarray(im, np.float32)
     if (np.asarray(m) > 0).any(): a = fill(a, hole)
     e = EDGE * K; Image.fromarray(a[e:-e, e:-e].clip(0, 255).astype(np.uint8)).save(f"{OUT}/{i}_{j}.webp", quality=80, method=4)
 
-SWEEPS = [np.array(p) for p in sweeps()]
+SWEEPS = [np.array(p) for p in sweeps()]; BOX = np.array([[*p.min(0), *p.max(0)] for p in SWEEPS])
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
-    with ProcessPoolExecutor(3) as ex: list(ex.map(one, tiles(), chunksize=8))
-    print(len(tiles()), "tiles")
+    # SHARE=0/4 … 3/4 does a quarter of the work
+    k, n = map(int, os.environ.get("SHARE", "0/1").split("/")); work = tiles()[k::n]
+    with ProcessPoolExecutor(3) as ex: list(ex.map(one, work, chunksize=8))
+    print(len(work), "tiles")

@@ -2,15 +2,18 @@
 
     .venv/bin/python bake/land.py
 
-Needs cache/ground (ground.py) and map/lean.json (lean.py). Writes web/public/town/: ground.bin.gz, ground.webp, ground/<i>_<j>.webp,
-around.bin.gz, around.webp, trees.json. A .bin.gz holds heights as 16-bit steps of one centimetre (the town) or ten (the
-country), row by row from the south-west, each as its difference from the one before. © ČÚZK, CC BY 4.0, changed.
+Needs cache/ground (ground.py) and map/lean.json (lean.py). Writes web/public/town/: ground.bin.gz, ground/<i>_<j>.webp for each
+square, wide/<a>_<b>.webp for each block of 8 by 8 squares, around.bin.gz, around.webp, trees.json. A .bin.gz holds heights as 16-bit steps of one centimetre (the town) or ten (the
+country), row by row from the south-west, each as its difference from the one before; where the town has no square the ground
+repeats the height before it. © ČÚZK, CC BY 4.0, changed.
 """
 import gzip, json, os, subprocess, sys
+from concurrent.futures import ProcessPoolExecutor
 import numpy as np
 from PIL import Image
 from scipy import ndimage
-from frame import E, N, O, TILE, X0, X1, Y0, Y1, tiles
+from scipy.spatial import cKDTree
+from frame import E, N, O, SQUARES, TILE, X0, X1, Y0, Y1, tiles
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); OUT, RAW = f"{ROOT}/web/public/town", f"{ROOT}/cache/around"
 sys.path.insert(0, f"{ROOT}/map"); from tif import read_tif  # noqa: E402
 os.makedirs(f"{OUT}/ground", exist_ok=True); os.makedirs(RAW, exist_ok=True)
@@ -25,13 +28,28 @@ def get(name, url):
     if not os.path.exists(p): subprocess.run(["curl", "-s", "-f", "-m", "110", "--retry", "2", "-A", "ceska-trebova-3d/1.0", "-o", p + ".part", url], check=True); os.replace(p + ".part", p)
     return p
 
+WIDE, SIDE = 8, 768                                             # a picture from afar: squares and pixels on a side
+
+def nodes(step):
+    """for a grid of this step over the box of the town: does the point lie in a square of the town or on its edge?"""
+    n = TILE // step; m = np.zeros(((Y1 - Y0) // step + 1, (X1 - X0) // step + 1), bool)
+    for i, j in tiles(): a, b = (i * TILE - X0) // step, (j * TILE - Y0) // step; m[b:b + n + 1, a:a + n + 1] = True
+    return m
+def cut(ij):
+    i, j = ij; im = Image.open(f"{ROOT}/cache/ground/{i}_{j}.webp").convert("RGB"); im.save(f"{OUT}/ground/{i}_{j}.webp", quality=68, method=4); return im.resize((SIDE // WIDE,) * 2, Image.BOX)
 def town():
     g = json.load(open(f"{ROOT}/map/ground.json")); z = np.fromfile(f"{ROOT}/map/ground.i16", "<i2").reshape(g["ny"], g["nx"]); s = g["step"]
-    z = z[(Y0 - g["y0"]) // s:(Y1 - g["y0"]) // s + 1, (X0 - g["x0"]) // s:(X1 - g["x0"]) // s + 1]; pack("ground", z)
-    small = Image.new("RGB", (X1 - X0, Y1 - Y0))
-    for i, j in tiles():
-        im = Image.open(f"{ROOT}/cache/ground/{i}_{j}.webp"); small.paste(im.resize((TILE, TILE), Image.BOX), (i * TILE - X0, Y1 - (j + 1) * TILE)); im.save(f"{OUT}/ground/{i}_{j}.webp", quality=68, method=4)
-    small.save(f"{OUT}/ground.webp", quality=72, method=5); return z / 100.0, g["z0"]
+    z = z[(Y0 - g["y0"]) // s:(Y1 - g["y0"]) // s + 1, (X0 - g["x0"]) // s:(X1 - g["x0"]) // s + 1]; m = nodes(s)
+    last = np.where(m, np.arange(m.shape[1]), 0); last = np.maximum.accumulate(last, 1); pack("ground", z[np.arange(len(z))[:, None], last])
+    os.makedirs(f"{OUT}/wide", exist_ok=True); k = SIDE // WIDE; blocks = {}
+    with ProcessPoolExecutor(3) as ex:
+        for (i, j), im in zip(tiles(), ex.map(cut, tiles(), chunksize=16)): blocks.setdefault((i // WIDE, j // WIDE), []).append((i % WIDE, j % WIDE, im))
+    for (a, b), parts in blocks.items():
+        # the squares which are missing get the colour of the others, so that the edge does not show
+        c = tuple(int(v) for v in np.mean([np.asarray(im).mean((0, 1)) for _, _, im in parts], 0)); wide = Image.new("RGB", (SIDE, SIDE), c)
+        for i, j, im in parts: wide.paste(im, (i * k, (WIDE - 1 - j) * k))
+        wide.save(f"{OUT}/wide/{a}_{b}.webp", quality=70, method=5)
+    return z / 100.0, g["z0"]
 
 def country(z, z0):
     c = np.array([O + a * E + b * N for a in (-FAR, FAR) for b in (-FAR, FAR)]); lo, hi = np.floor(c.min(0)) - 20, np.ceil(c.max(0)) + 20; w = int(hi[0] - lo[0]); h = int(hi[1] - lo[1])
@@ -43,7 +61,7 @@ def country(z, z0):
     def at(A): kx, ky = A.shape[1] / (hi[0] - lo[0]), A.shape[0] / (hi[1] - lo[1]); return ndimage.map_coordinates(A, [(hi[1] - sy) * ky - 0.5, (sx - lo[0]) * kx - 0.5], order=1, mode="nearest") - z0
     surface = at(ndimage.gaussian_filter(field("dmp1g", 4), 1.2))          # the surface with its woods
     # along the edge of the town the country meets its ground, and it slips under it inside
-    i0, i1, j0, j1 = (X0 + FAR) // STEP, (X1 + FAR) // STEP, (Y0 + FAR) // STEP, (Y1 + FAR) // STEP; surface[j0:j1 + 1, i0:i1 + 1] = z[::STEP // 2, ::STEP // 2]
+    i0, i1, j0, j1 = (X0 + FAR) // STEP, (X1 + FAR) // STEP, (Y0 + FAR) // STEP, (Y1 + FAR) // STEP; surface[j0:j1 + 1, i0:i1 + 1] = np.where(nodes(STEP), z[::STEP // 2, ::STEP // 2], surface[j0:j1 + 1, i0:i1 + 1])
     pack("around", np.round(surface * 10))
     px, parts = 2, []; im = Image.new("RGB", (2 * FAR // px,) * 2); W, H = w // px, h // px; whole = Image.new("RGB", (W, H)); half = (W // 2 + 1, H // 2 + 1)
     for a in range(2):
@@ -58,8 +76,9 @@ def crowns():
     from looks import rgb
     L = json.load(open(f"{ROOT}/map/lean.json")); H = {h["id"]: np.mean(h["pts"], 0) for h in json.load(open(f"{ROOT}/map/town.json"))["houses"]}; ids = list(L["houses"]); mid = np.array([H[i] for i in ids]); pic = np.array([L["houses"][i] for i in ids]); places = np.array(L["places"]); out = []
     spot = np.random.default_rng(1).uniform(-1, 1, (60, 2)); spot = spot[np.hypot(*spot.T) < 1]
-    for x, y, h, r in sorted(json.load(open(f"{ROOT}/map/trees.json")), key=lambda t: (t[0] // TILE, t[1] // TILE)):
-        p = np.array([x, y], float); k = (p - places[pic[np.hypot(*(mid - p).T).argmin()]]) / L["height"]; c = rgb(p + k * h * 0.75 + spot * min(r, 4) * 0.8); c = c[np.isfinite(c[:, 0])]
+    trees = sorted((t for t in json.load(open(f"{ROOT}/map/trees.json")) if (t[0] // TILE, t[1] // TILE) in SQUARES), key=lambda t: (t[0] // TILE, t[1] // TILE)); near = cKDTree(mid).query(np.array([t[:2] for t in trees], float))[1]
+    for (x, y, h, r), q in zip(trees, near):
+        p = np.array([x, y], float); k = (p - places[pic[q]]) / L["height"]; c = rgb(p + k * h * 0.75 + spot * min(r, 4) * 0.8); c = c[np.isfinite(c[:, 0])]
         if not len(c): continue
         v = np.median(c[c.sum(1) >= np.median(c.sum(1))], 0) ** (1 / 2.2); out.append([x, y, h, r, *(int(round(255 * q)) for q in v)])
     json.dump(out, open(f"{OUT}/trees.json", "w"), separators=(",", ":")); return len(out)
