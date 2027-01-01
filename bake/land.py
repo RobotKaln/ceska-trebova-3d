@@ -81,7 +81,7 @@ def crowns():
     spot = np.random.default_rng(1).uniform(-1, 1, (60, 2)); spot = spot[np.hypot(*spot.T) < 1]
     rough = json.load(open(f"{ROOT}/map/crowns.json")); trees = sorted((t + [q] for t, q in zip(json.load(open(f"{ROOT}/map/trees.json")), rough) if (t[0] // TILE, t[1] // TILE) in SQUARES), key=lambda t: (t[0] // TILE, t[1] // TILE)); near = cKDTree(mid).query(np.array([t[:2] for t in trees], float))[1]
     # no tree grows through a house which the map of the trees did not know yet; where one was finished after the photo they had to make room
-    late = [(np.array(h["pts"], float), 3.0 if "new" in h else 1.0) for h in town if "new" in h or h["id"][0] == "b"]
+    late = [(np.array(h["pts"], float), 3.0 if "new" in h else 1.0) for h in town if "new" in h or h["id"][0] in "bz"]
     def built(p): return any(within(r, p[None])[0] or outline(r, p) < room for r, room in late if (r.min(0) - 4 < p).all() and (r.max(0) + 4 > p).all())
     for (x, y, h, r, rough), q in zip(trees, near):
         if built(np.array([x, y], float)): continue

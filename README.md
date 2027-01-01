@@ -1,6 +1,6 @@
 # Česká Třebová in 3D
 
-The real Česká Třebová, a railway town in the Czech Republic, in 3D: the whole town with Parník and Lhotka, about 6,000 houses, its streets, trees and hills, and a viewer in which you can fly over it and walk through it.
+The real Česká Třebová, a railway town in the Czech Republic, in 3D: the whole town with Parník and Lhotka, about 6,400 houses and shelters, its streets, trees and hills, and a viewer in which you can fly over it and walk through it.
 
 **Only what is real belongs here.** The houses stand on their real plans with the heights and roofs the survey measured, and the aerial photo of the town lies on the roofs and the ground. Where the data say nothing, the model shows something plain and says that it is a guess. Dungeons, made-up pubs and other things invented for a game do not belong here.
 
@@ -23,6 +23,8 @@ Two games take their town from here: Heroes of Třebová and World of Třebová.
 | `assets/worldmap.json` | Where each zone lies in the town |
 | `map/` | The whole town as data: houses, streets, trees, terrain |
 | `map/looks.json`, `map/lean.json` | The colours of roofs and walls, and how the aerial photo leans |
+| `map/register.json`, `map/register.py` | From the building register: storeys, when a house was finished and what it is built of; the script also adds the houses, sheds and roofs on posts which OpenStreetMap does not have |
+| `map/surface.json`, `map/crowns.json`, `map/surface.py` | The town on 23 June 2024, measured from aerial pictures: which houses no longer stand, which are newer, the roofs the laser could not see |
 | `map/extent.json`, `map/extent.py` | Which squares of 128 m make up the town, and the script which chose them |
 | `map/fetch.py`, `map/tif.py` | The script that made the data in `map/`; it only adds to them |
 | `previews/` | The pictures on this page |
@@ -33,14 +35,14 @@ The viewer has a button *Co je skutečné*, which tints every guess violet.
 
 | | Measured | A guess |
 |---|---|---|
-| Houses | plan, height, the shape of 4,190 roofs | the roof shape of the other 1,880, mostly garages, shown as the simplest one; the height of about 280 small buildings which a tree or a neighbour covers |
+| Houses | plan, height, the shape of 5,709 roofs | the roof shape of the other 720, shown as the simplest one; the height of a few small buildings which a tree or a neighbour covers, and of the 34 houses finished after the survey, which have a plain grey roof |
 | Roofs and ground | the picture: aerial photo, 12.5 cm a pixel | |
-| Walls | the colour of 267 houses, seen where the photo leans | the colour of all the others: one and the same plaster |
+| Walls | the colour of 325 houses, seen where the photo leans | the colour of all the others: one and the same plaster |
 | Windows | the number of floors, from the height | their place on the wall; the viewer can hide them |
 | Trees | place, height, width, colour | their kind and the shape of the crown |
 | Well-known buildings | modelled by hand after photos, on their real plans | small details |
 
-The aerial photo shows one summer morning, so the cars and the tent on the square are only pictures on the ground.
+The aerial photo was taken on 23 June 2024, a summer morning, so the cars and the tent on the square are only pictures on the ground. A house finished later stands on its plan from the register. 113 buildings which are still on the map but no longer stood that day were left out.
 
 ### The places
 
@@ -59,6 +61,7 @@ These are the parts modelled by hand. The viewer takes from them only the buildi
 | `nahorach` | The pilgrimage chapel Na Horách and the stations of the cross | [<img src="previews/nahorach.webp" width="320" alt="nahorach">](previews/nahorach.webp) |
 | `parnik` | Parník, the prayer house by the railway | [<img src="previews/parnik.webp" width="320" alt="parnik">](previews/parnik.webp) |
 | `prazskeho` | Pražského street | [<img src="previews/prazskeho.webp" width="320" alt="prazskeho">](previews/prazskeho.webp) |
+| `rodinnydum` | A family house in Parník, measured on photos from the street; its back only from above | [<img src="previews/rodinnydum.webp" width="320" alt="rodinnydum">](previews/rodinnydum.webp) |
 | `nasplave` | Na Splavě | [<img src="previews/nasplave.webp" width="320" alt="nasplave">](previews/nasplave.webp) |
 
 Up to version 0.2 the models also had street lamps where a lamp would be likely, and Nové náměstí after a study of its rebuilding. Neither stands there, so both are gone. The list `lamps` in `world.json` is empty until somebody maps the real ones.
@@ -73,9 +76,9 @@ The villages Kozlov, Skuhrov and Svinná, which belong to the town but lie apart
 
 ## What was left out
 
-Two statues, Sbratření and Sen, are missing because they are still under copyright; only a plain base stands in their place. Details of private homes and the names of small firms that carry a person's name were left out too.
+Two statues, Sbratření and Sen, are missing because they are still under copyright; only a plain base stands in their place. Details of private homes and the names of small firms that carry a person's name were left out too. One family house, `rodinnydum`, is here with the consent of its owner, without its number plate and other details.
 
-The Blender files and the scripts that build the models are not in this repository.
+The Blender files and the scripts that build the models are not in this repository, except `bake/rodinnydum.mjs`.
 
 ## Units and axes
 
@@ -111,7 +114,7 @@ Every change of `main` goes to the web by itself (`.github/workflows/web.yml`).
 
 ## Using the data in another project
 
-Take a tagged version, so that a later change here does not move your town. Paths, origins, the names of nodes and the ids of houses (`w…` and `r…` are OpenStreetMap ways and relations) stay the same within a version 0.x; a change of them is written in the notes of the release.
+Take a tagged version, so that a later change here does not move your town. Paths, origins, the names of nodes and the ids of houses (`w…` and `r…` are OpenStreetMap ways and relations, `b…` buildings of the register and `z…` buildings of ZABAGED) stay the same within a version 0.x; a change of them is written in the notes of the release.
 
 ## Opening the models
 
@@ -132,7 +135,7 @@ npx @gltf-transform/cli png plain.glb plain.glb --formats "*"
 | Models in `assets/` and pictures in `previews/` | [CC BY 4.0](LICENSE), © Tomáš Kalina |
 | Data: `map/town.json`, `map/trees.json`, `assets/world.json`, `assets/<zone>/world.json`, `assets/worldmap.json` | [ODbL 1.0](LICENSE-DATA) |
 | The built town in `web/public/town/` | its data in `.json` files [ODbL 1.0](LICENSE-DATA), its models and pictures [CC BY 4.0](LICENSE) |
-| `map/ground.i16`, `map/ground.json`, `map/looks.json`, `map/lean.json` | [CC BY 4.0](LICENSE), from ČÚZK data |
+| `map/ground.i16`, `map/ground.json`, `map/looks.json`, `map/lean.json`, `map/register.json`, `map/surface.json`, `map/crowns.json` | [CC BY 4.0](LICENSE), from ČÚZK data |
 | Scripts: `map/*.py`, `bake/`, `web/`, `check/` | [MIT](LICENSE-CODE) |
 
 If you use the models, please credit them like this:
@@ -145,6 +148,7 @@ If you change the map data and share the result, share it under the ODbL too.
 
 - **Map data:** © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), available under the Open Database License. Houses, streets, places and footprints come from there.
 - **Terrain and building heights:** [ČÚZK](https://www.cuzk.gov.cz/), data downloaded in 2026, digital models DMR 5G, DMP 1G and DMP OK, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changed: cut out, resampled, smoothed and moved to a local frame.
+- **Buildings missing in OpenStreetMap, storeys and dates:** the register RÚIAN and the map ZABAGED, [ČÚZK](https://www.cuzk.gov.cz/), 2027, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changed: moved to a local frame, joined with the houses of OpenStreetMap.
 - **Aerial photo** in the viewer and in `previews/`: Ortofoto ČR, © [ČÚZK](https://www.cuzk.gov.cz/), 2027, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changed: turned to the local frame, cut into squares, houses painted out of the ground, laid on the roofs, colours balanced.
 - **Textures:** [Poly Haven](https://polyhaven.com/), CC0. Two were recoloured.
 - **References:** photos on [Wikimedia Commons](https://commons.wikimedia.org/), the [Heritage Catalogue of the National Heritage Institute](https://pamatkovykatalog.cz/), and the architects' photos of the town museum (KIP). None of the photos is included here.
@@ -157,9 +161,9 @@ Does a house look wrong? Open an issue with its address and, if you can, your ow
 
 ## Česky
 
-Skutečná Česká Třebová ve 3D: celé město i s Parníkem a Lhotkou, asi 6 000 domů, ulice, stromy i kopce okolo a prohlížeč, ve kterém se dá nad městem létat a chodit po něm.
+Skutečná Česká Třebová ve 3D: celé město i s Parníkem a Lhotkou, asi 6 400 domů a přístřešků, ulice, stromy i kopce okolo a prohlížeč, ve kterém se dá nad městem létat a chodit po něm.
 
-**Patří sem jen to, co je skutečné.** Domy stojí na svých půdorysech, výšky a střechy změřil laser a na střechách i na zemi leží letecká fotka města. Kde data chybí, je vidět jen prostý náznak a tlačítko „Co je skutečné“ ho obarví fialově. Podzemí, vymyšlené hospody a další věci vymyšlené pro hru tu nejsou.
+**Patří sem jen to, co je skutečné.** Domy stojí na svých půdorysech, výšky a střechy změřil laser a letecké snímky a na střechách i na zemi leží letecká fotka města z 23. června 2024. Kde data chybí, je vidět jen prostý náznak a tlačítko „Co je skutečné“ ho obarví fialově. Podzemí, vymyšlené hospody a další věci vymyšlené pro hru tu nejsou.
 
 Město si odtud berou dvě hry, Heroes of Třebová a World of Třebová.
 

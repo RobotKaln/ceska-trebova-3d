@@ -7,7 +7,9 @@ export const HANDMADE = new Set((
   // the rotunda with its gate and bell tower
   'w62196325 w485787161 w485787160 ' +
   // the prayer house in Parník; the chapel Na Horách and the cottage by it
-  'w62189495 w62189608 w1201124891'
+  'w62189495 w62189608 w1201124891 ' +
+  // a family house in Parník
+  'w62189657'
 ).split(' '))
 
 /** Only the front of these two is modelled, the plain house goes on behind it: the line of the front, its depth, the eaves and the ridge. */

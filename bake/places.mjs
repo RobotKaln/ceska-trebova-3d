@@ -14,7 +14,7 @@ import { bin, face, io, write } from './glb.mjs'
 import { picture } from './picture.mjs'
 
 /** how much lower the zero of a place lies than the zero of the town */
-const DROP = { namesti: 0.01, hrbitov: -9, hornimesto: 10.52, moravska: 1.5, nadrazi: -10.05, krucifix: -8.91, vila: 0.14, javorka: -23.46, prazskeho: -0.35, nasplave: 6.28, parnik: -4.56, nahorach: -130.12 }
+const DROP = { namesti: 0.01, hrbitov: -9, hornimesto: 10.52, moravska: 1.5, nadrazi: -10.05, krucifix: -8.91, vila: 0.14, javorka: -23.46, prazskeho: -0.35, nasplave: 6.28, parnik: -4.56, nahorach: -130.12, rodinnydum: -12.05 }
 const at = JSON.parse(fs.readFileSync(path.join(ROOT, 'assets/worldmap.json'), 'utf8')).zones
 /** takes the roofs of a model out of it and lays the photo on them, as on all the other roofs of the town */
 function roofs(doc, [x, y], drop) {

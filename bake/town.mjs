@@ -23,7 +23,7 @@ town.houses.forEach((h, n) => {
   const a = address.get(n); if (a) { card.no = [...new Set(a.map((q) => q[0]))].join(', '); card.street = [...new Set(a.map((q) => q[1]).filter(Boolean))].join(', ') }
   // the register often says one storey where there are more: what the height rules out is left out
   const levels = +h.tags['building:levels']; if (levels && !(h.h > levels * 3.7 + 6.5)) card.levels = levels; if (h.tags.start_date) card.since = since(h.tags.start_date); if (h.h) card.high = round(h.h, 10)
-  card.src = (h.roof ? 1 : 0) | (look.wall ? 2 : 0) | (byHand || BEHIND[h.id] ? 4 : 0) | (h.guessed ? 8 : 0); cards.push(card)
+  card.src = (h.roof ? 1 : 0) | (look.wall ? 2 : 0) | (byHand || BEHIND[h.id] ? 4 : 0) | (h.guessed ? 8 : 0) | (h.unseen ? 16 : 0) | (h.tags.building === 'roof' ? 32 : 0); cards.push(card)
 })
 /** the register sorts older houses into periods and writes the last day of the period, which is not a year of building */
 function since(date) { const ends = [1919, 1945, 1960, 1970, 1980, 1990, 2000], y = +date.slice(0, 4), k = date.slice(4) === '-12-31' ? ends.indexOf(y) : -1; return k < 0 ? String(y) : k ? `${ends[k - 1] + 1} až ${y}` : '1919 nebo dříve' }
