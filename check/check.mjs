@@ -29,7 +29,7 @@ for (const [f, list] of [['map/town.json', Object.values(read('map/town.json')).
 
 // ---- the baked town is whole ----
 if (fs.existsSync(at(TOWN))) {
-  const need = ['ground.bin.gz', 'around.bin.gz', 'around.webp', 'houses/far.glb', 'trees.json', 'houses.json', 'bridges.json', 'names.json', 'squares.json', 'places.json']; for (const f of need) if (!fs.existsSync(at(`${TOWN}/${f}`))) fault(`${TOWN}/${f} is missing`)
+  const need = ['ground.bin.gz', 'around.bin.gz', 'around.webp', 'houses/far.glb', 'trees.json', 'houses.json', 'bridges.json', 'power.json', 'names.json', 'squares.json', 'places.json']; for (const f of need) if (!fs.existsSync(at(`${TOWN}/${f}`))) fault(`${TOWN}/${f} is missing`)
   if (!faults.length) {
     const { land, houses: built } = read(`${TOWN}/squares.json`); for (const [i, j] of built) for (const e of ['glb', 'webp']) if (!fs.existsSync(at(`${TOWN}/houses/${i}_${j}.${e}`))) fault(`houses/${i}_${j}.${e} is missing`)
     for (const p of read(`${TOWN}/places.json`)) for (const f of [`${p.zone}.glb`, ...(p.roof ? [`${p.zone}_roof.glb`, `${p.zone}_roof.webp`] : [])]) if (!fs.existsSync(at(`${TOWN}/places/${f}`))) fault(`places/${f} is missing`)
@@ -45,6 +45,13 @@ if (fs.existsSync(at(TOWN))) {
       if (!(b.high >= 1 && b.high < 12) || !(b.wide >= 1.5 && b.wide < 40) || !(b.long > 3 && b.long < 150)) fault(`bridge ${b.id}: ${b.wide} × ${b.long} m, ${b.high} m high`)
       for (const c of b.cuts) for (const k of [0.1, 0.3, 0.5, 0.7, 0.9]) { const x = c[0] + (c[3] - c[0]) * k, y = c[1] + (c[4] - c[1]) * k, h = houses.find((q) => !(q.src & 32) && Math.abs(q.pts[0] - x) < 200 && Math.abs(q.pts[1] - y) < 200 && inside(q.pts, x, y)); if (h) fault(`bridge ${b.id} leads through the house ${h.id}`) }
     }
+    // the power lines are those of the map, and no tree grows in a house which the map of the trees did not know, nor in the yard of a substation
+    const lines = read(`${TOWN}/power.json`); if (JSON.stringify(lines) !== JSON.stringify(read('map/power.json'))) fault('power.json is not the same as map/power.json')
+    if (lines.poles.length < 300 || lines.spans.length < 270) fault(`only ${lines.poles.length} poles and ${lines.spans.length} spans`)
+    for (const [a, b] of lines.spans) { const p = lines.poles[a], q = lines.poles[b]; if (!p || !q || Math.hypot(p.at[0] - q.at[0], p.at[1] - q.at[1]) > 450) fault(`a wire from pole ${p?.id} to ${q?.id}`) }
+    for (const p of lines.poles) if (!(p.h > 5 && p.h < 45)) fault(`pole ${p.id} is ${p.h} m high`)
+    const late = [...houses.filter((h) => !h.what && (/^[bz]/.test(h.id) || h.src & 16)).map((h) => [h.id, h.pts]), ...lines.yards.map((y) => ['a substation', y.flat()])].map(([id, p]) => { const xs = p.filter((_, i) => !(i % 2)), ys = p.filter((_, i) => i % 2); return [id, p, Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)] })
+    for (const [x, y] of read(`${TOWN}/trees.json`)) for (const [id, p, x0, x1, y0, y1] of late) if (x > x0 && x < x1 && y > y0 && y < y1 && inside(p, x, y)) fault(`a tree at ${x}, ${y} grows in ${id}`)
     for (const c of read('map/chimneys.json')) if (!houses.some((h) => h.id === c.id && h.what)) fault(`chimney ${c.id} is not built`)
     for (const h of houses) if (!(h.src & 12) && h.high > 60) fault(`house ${h.id} is ${h.high} m high`)
   }

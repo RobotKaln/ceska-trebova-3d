@@ -75,10 +75,11 @@ canvas.addEventListener('pointermove', (e) => { if (!press || press.many || pres
 canvas.addEventListener('pointerup', (e) => { const p = press; press = null; if (p && !p.many && p.far < 8 && world) ask(e.clientX, e.clientY) }); canvas.addEventListener('pointercancel', () => { press = null })
 const ray = new THREE.Raycaster()
 function ask(px, py) {
-  ray.setFromCamera(new THREE.Vector2((px / innerWidth) * 2 - 1, 1 - (py / innerHeight) * 2), camera); const o = ray.ray.origin, d = ray.ray.direction
+  ray.setFromCamera(new THREE.Vector2((px / innerWidth) * 2 - 1, 1 - (py / innerHeight) * 2), camera); const o = ray.ray.origin, d = ray.ray.direction, pole = world.power.hit(o, d)
   // along the ray until it meets the ground or is under the roof of a house
   for (let t = 1, step; t < 4500; t += step) {
     const x = o.x + d.x * t, y = -(o.z + d.z * t), h = o.y + d.y * t; step = Math.max(0.3, Math.min(6, t * 0.004)); const g = world.ground(x, y)
+    if (pole && t > pole.t) return showPole(pole.pole)
     if (h > g + 62) { step = Math.max(step, (h - g - 60) * 0.5); continue }
     const over = world.bridges.at(x, y); if (over && h < over.z + 0.2 && h > over.under - step) return showBridge(over.bridge)
     const at = world.houses.at(x, y, 0.3); if (at && h < at.base + (at.high ?? 4) + 0.3) return show(at)
@@ -98,9 +99,18 @@ function showBridge(b) {
   const road = street(...b.at, 30), rows = [['Nad zemí', b.guess ? `<span class="guess">asi ${metres(b.high)}, most zakrývají stromy</span>` : `nejvýš ${metres(b.high)}, změřené z letadla`], ['Délka', `asi ${b.long} m mezi břehy`], ['Šířka', b.guess ? '<span class="guess">odhadnutá</span>' : metres(b.wide)], ['Povrch', b.hidden ? '<span class="guess">na fotce není vidět</span>' : 'skutečná fotka'], ['Boky a opěry', '<span class="guess">jen náčrt, zábradlí a pilíře chybějí</span>']]
   card({ foot: 'Lávka', road: 'Most', rail: 'Železniční most' }[b.for], road, rows)
 }
+function showPole(p) {
+  const w = p.wide + 0.5, [x, y] = p.at; show({ pts: [x - w, y - w, x + w, y - w, x + w, y + w, x - w, y + w], base: p.base, high: p.h, at: p.at, pole: p })
+}
 function show(h) {
   chosen = h; glow.visible = !!h; dirty = true; $('card').hidden = !h; if (!h) return
   const s = new THREE.Shape(); for (let i = 0; i < h.pts.length; i += 2) s[i ? 'lineTo' : 'moveTo'](h.pts[i], h.pts[i + 1]); glow.geometry.dispose(); glow.geometry = new THREE.ExtrudeGeometry(s, { depth: (h.high ?? 3) + 1.2, bevelEnabled: false }).rotateX(-Math.PI / 2); glow.position.y = h.base - 0.4
+  if (h.pole) {
+    const p = h.pole, mast = p.kind === 'mast', lines = world.power.spans.filter((s) => world.power.poles[s[0]] === p || world.power.poles[s[1]] === p), n = Math.max(0, ...lines.map((s) => s[2])), unsaid = lines.some((s) => s[3])
+    const rows = [['Výška', { map: `${metres(p.h)} podle mapy ČÚZK`, shadow: `asi ${Math.round(p.h)} m, podle délky stínu na fotce`, guess: `<span class="guess">asi ${Math.round(p.h)} m, odhad podle ${p.kind === 'pole' ? 'jiných sloupů' : 'jiných stožárů'}</span>` }[p.how]]]
+    if (p.volt) rows.push(['Napětí', `${p.volt / 1000} kV`]); if (n) rows.push(['Vodiče', unsaid ? '<span class="guess">počet neznáme, nakreslené tři</span>' : `${n}, <span class="guess">průvěs odhadnutý</span>`]); rows.push(['Tvar', '<span class="guess">jen náčrt</span>']); if (mast) rows.push(['Chybějí', 'antény'])
+    return card(mast ? 'Vysílač' : { pole: 'Sloup elektrického vedení', tower: 'Stožár elektrického vedení', portal: 'Portál rozvodny' }[p.kind], street(...p.at, 60), rows)
+  }
   if (h.what) { const rows = [['Výška', { map: `${metres(h.high)} podle mapy ČÚZK`, surface: `${metres(h.high)}, změřená z letadla`, photo: `<span class="guess">asi ${Math.round(h.high)} m, podle náklonu na fotce</span>` }[h.how]], ...(h.wide ? [['Průměr', h.wide[0] === h.wide[1] ? metres(h.wide[0]) : `dole ${metres(h.wide[0])}, nahoře ${metres(h.wide[1])}`]] : []), ['Barva', 'skutečná, z fotky'], ['Chybějí', 'antény a plošiny']]; return card(h.what, street(...h.at, 60), rows) }
   const made = h.src & 4, rows = []; if (h.high) rows.push(['Výška', h.src & 16 ? '<span class="guess">neznáme, dům je novější než měření</span>' : h.src & 8 ? '<span class="guess">neznáme, stavbu zakrývá strom nebo soused</span>' : `${String(h.high).replace('.', ',')} m, změřená laserem nebo z letadla`]); if (h.levels) rows.push(['Podlaží', h.levels]); if (h.since) rows.push(['Postaveno', h.since])
   rows.push(['Střecha', made ? 'vymodelovaná ručně' : h.src & 16 ? '<span class="guess">neznáme, na fotce z června 2024 ještě není</span>' : h.src & 1 ? 'změřený tvar, skutečná fotka' : 'skutečná fotka, <span class="guess">tvar odhadnutý</span>']); if (h.src & 32) rows.push(['Stěny', 'žádné, jen střecha na sloupcích']); else rows.push(['Stěny', made ? 'vymodelované ručně podle fotek' : h.src & 2 ? 'skutečná barva z fotky' : '<span class="guess">barvu zatím neznáme</span>'])

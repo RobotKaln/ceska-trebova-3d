@@ -27,6 +27,7 @@ Two games take their town from here: Heroes of Třebová and World of Třebová.
 | `map/surface.json`, `map/crowns.json`, `map/surface.py` | The town on 23 June 2024, measured from aerial pictures: which houses no longer stand, which are newer, the roofs the laser could not see |
 | `map/bridges.json`, `map/bridges.py` | The decks of 24 bridges: their edges, their height and where one can pass under them, measured in the same surface; the script also mends the ground under them in `map/ground.i16` |
 | `map/chimneys.json`, `map/chimneys.py` | Four tall chimneys: place, height, width and colour |
+| `map/power.json`, `map/power.py` | The power lines: 224 poles, 74 pylons, the gantries of the substation, the wires between them, and three masts |
 | `map/extent.json`, `map/extent.py` | Which squares of 128 m make up the town, and the script which chose them |
 | `map/fetch.py`, `map/tif.py`, `map/raster.py` | The script that made the data in `map/`, which only adds to them, and what the scripts need to read the rasters of ČÚZK |
 | `previews/` | The pictures on this page |
@@ -44,6 +45,7 @@ The viewer has a button *Co je skutečné*, which tints every guess violet.
 | Roofs on posts | plan, height | where the posts stand |
 | Bridges | the edges and the height of the deck, the picture on it | five small bridges which trees cover; how thick a deck is, its sides, the walls under its ends and the ground below it, which leads straight from one side to the other. Railings and pillars are missing |
 | Chimneys | place, width, colour; the height of three, 58, 50 and 25 m | the height of the fourth, from how far it leans on the photo. Aerials and platforms are missing |
+| Power lines | place, voltage and, where the map says it, the number of wires; the height of 37 pylons, the gantries and one mast, from the length of their shadow on the photo, of two masts from the map | the height of the other 37 pylons and of all poles; the shape of them all and how the wires hang. The lines end at the last pole in the town |
 | Trees | place, height, width, colour | their kind and the shape of the crown |
 | Well-known buildings | modelled by hand after photos, on their real plans | small details |
 
@@ -154,7 +156,7 @@ If you change the map data and share the result, share it under the ODbL too.
 
 ## Attribution
 
-- **Map data:** © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), available under the Open Database License. Houses, streets, places and footprints come from there.
+- **Map data:** © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), available under the Open Database License. Houses, streets, places, footprints and power lines come from there.
 - **Terrain and building heights:** [ČÚZK](https://www.cuzk.gov.cz/), data downloaded in 2026, digital models DMR 5G, DMP 1G and DMP OK, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changed: cut out, resampled, smoothed and moved to a local frame.
 - **Buildings missing in OpenStreetMap, storeys and dates:** the register RÚIAN and the map ZABAGED, [ČÚZK](https://www.cuzk.gov.cz/), 2027, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changed: moved to a local frame, joined with the houses of OpenStreetMap.
 - **Aerial photo** in the viewer and in `previews/`: Ortofoto ČR, © [ČÚZK](https://www.cuzk.gov.cz/), 2027, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changed: turned to the local frame, cut into squares, houses and bridges painted out of the ground, laid on the roofs, colours balanced.

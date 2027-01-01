@@ -4,6 +4,7 @@
  * lit from where the sun stood when it was taken.
  */
 import * as THREE from 'three'
+import { power } from './power.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
@@ -61,8 +62,8 @@ export async function open(scene, progress) {
 
   const info = await json('squares.json'), BOX = info.box, cols = (BOX.x1 - BOX.x0) / 2 + 1, rows = (BOX.y1 - BOX.y0) / 2 + 1, mine = new Set(info.land.map(([i, j]) => key(i, j)))
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
-  let done = 0; const step = (p) => p.then((v) => { progress(++done / 9); return v })
-  const [z, far, country, distant, places, trees, houses, names, bridges] = await Promise.all([heights('ground', cols, rows, 0.01), heights('around', 513, 513, 0.1), picture('around.webp', 4096), loader.loadAsync(url('houses/far.glb')), json('places.json'), json('trees.json'), json('houses.json'), json('names.json'), json('bridges.json')].map(step))
+  let done = 0; const step = (p) => p.then((v) => { progress(++done / 10); return v })
+  const [z, far, country, distant, places, trees, houses, names, bridges, lines] = await Promise.all([heights('ground', cols, rows, 0.01), heights('around', 513, 513, 0.1), picture('around.webp', 4096), loader.loadAsync(url('houses/far.glb')), json('places.json'), json('trees.json'), json('houses.json'), json('names.json'), json('bridges.json'), json('power.json')].map(step))
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), bilinear = (a, w, h, gx, gy) => { gx = clamp(gx, 0, w - 1.001); gy = clamp(gy, 0, h - 1.001); const i = Math.floor(gx), j = Math.floor(gy), u = gx - i, v = gy - j, k = j * w + i; return (a[k] * (1 - u) + a[k + 1] * u) * (1 - v) + (a[k + w] * (1 - u) + a[k + w + 1] * u) * v }
   const inTown = (x, y) => mine.has(key(Math.floor(x / TILE), Math.floor(y / TILE)))
   /** height of the ground at [east, north] */
@@ -119,7 +120,7 @@ export async function open(scene, progress) {
   async function place(p) { const { scene: g } = await loader.loadAsync(url(`places/${p.zone}.glb`)); g.position.copy(p.at); g.updateMatrixWorld(true); g.traverse((o) => { if (o.isMesh) daylight(o.material) }); marks.add(g); p.group = g }
 
   // ---- trees: where the lidar saw them, as high and wide as it measured; what kind they are nobody knows ----
-  const groves = plant(trees, ground, scene)
+  const groves = plant(trees, ground, scene), wires = power(lines, ground, honest, GUESS); scene.add(wires.group)
 
   // ---- what is loaded and how finely, by the distance of the camera ----
   const eye = new THREE.Vector3(), IN = 800, OUT = 1000, GONE = 1800; let running = 0   // houses in detail: from where they come, to where they stay, from where they are forgotten
@@ -154,7 +155,7 @@ export async function open(scene, progress) {
       else if (want < l.level && l.d > (l.level > 1 ? 380 : 800)) { scene.remove(l.near); l.near.geometry.dispose(); l.near.material.map.dispose(); l.near.material.dispose(); l.near = null; l.level = 0; l.sheet.land.show(key(l.i, l.j), true); state.dirty = true }
     }
   }
-  const state = { ground, houses: lay(houses), bridges: decks(bridges), names, town, marks, update, dirty: true, get loading() { return running }, get ready() { return [...blocks.filter((b) => b.always || b.d < IN), ...places].every((o) => o.group || o.fails > 2) && [...sheets.values()].every((s) => s.done || s.fails > 2) }, honest(on) { honest.value = on ? 1 : 0; state.dirty = true } }
+  const state = { ground, houses: lay(houses), bridges: decks(bridges), power: wires, names, town, marks, update, dirty: true, get loading() { return running }, get ready() { return [...blocks.filter((b) => b.always || b.d < IN), ...places].every((o) => o.group || o.fails > 2) && [...sheets.values()].every((s) => s.done || s.fails > 2) }, honest(on) { honest.value = on ? 1 : 0; state.dirty = true } }
   return state
 }
 

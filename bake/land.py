@@ -3,11 +3,11 @@
     .venv/bin/python bake/land.py
 
 Needs cache/ground (ground.py) and map/lean.json (lean.py). Writes web/public/town/: ground.bin.gz, ground/<i>_<j>.webp for each
-square, wide/<a>_<b>.webp for each block of 8 by 8 squares, around.bin.gz, around.webp, trees.json. A .bin.gz holds heights as 16-bit steps of one centimetre (the town) or ten (the
+square, wide/<a>_<b>.webp for each block of 8 by 8 squares, around.bin.gz, around.webp, trees.json, power.json (a copy from map/). A .bin.gz holds heights as 16-bit steps of one centimetre (the town) or ten (the
 country), row by row from the south-west, each as its difference from the one before; where the town has no square the ground
 repeats the height before it. © ČÚZK, CC BY 4.0, changed.
 """
-import gzip, json, os, subprocess, sys
+import gzip, json, os, shutil, subprocess, sys
 from concurrent.futures import ProcessPoolExecutor
 import numpy as np
 from PIL import Image
@@ -91,16 +91,31 @@ def crowns():
     # nor on a track in use: what the laser saw there were wagons, and the masts beside them
     line = [a + (b - a) * np.linspace(0, 1, max(2, int(np.hypot(*(b - a)) * 2)))[:, None] for w in json.load(open(f"{ROOT}/map/town.json"))["rails"] if w["tags"].get("railway") == "rail" and not w["tags"].get("tunnel") for P in [np.array(w["pts"], float)] for a, b in zip(P, P[1:])]
     track = cKDTree(np.concatenate(line)).query(np.array([t[:2] for t in trees], float))[0]
-    for (x, y, h, r, rough), q, rail in zip(trees, near, track):
+    # nor where a pole or a tower of the power lines stands, nor in the yard of a substation, nor right under a wire where the surface is
+    # ragged or the photo shows only shade: what the laser saw there were poles, switches and the wires themselves
+    shutil.copy(f"{ROOT}/map/power.json", f"{OUT}/power.json"); P = json.load(open(f"{ROOT}/map/power.json")); poles = P["poles"]; spot2 = np.array([t[:2] for t in trees], float); tall = np.array([t[2] for t in trees], float)
+    gap, which = cKDTree([p["at"] for p in poles]).query(spot2); pole = gap < np.array([1.0 if p["kind"] == "pole" else 3.0 if p["h"] > 24 else 2.0 for p in poles])[which]
+    pole |= (gap < 5.5) & (np.array([t[-1] for t in trees]) >= 98) & np.array([p["kind"] in ("tower", "mast") for p in poles])[which]      # its legs and arms
+    wire = np.zeros(len(trees), bool)
+    for y in P["yards"]: pole |= within(np.array(y, float), spot2)
+    g = json.load(open(f"{ROOT}/map/ground.json")); Z = np.fromfile(f"{ROOT}/map/ground.i16", "<i2").reshape(g["ny"], g["nx"]) / 100.0
+    def foot(p): q = (np.atleast_2d(p) - (g["x0"], g["y0"])) / g["step"]; return ndimage.map_coordinates(Z, [q[:, 1], q[:, 0]], order=1, mode="nearest")
+    base, top = foot(spot2), foot(np.array([p["at"] for p in poles], float)) + np.array([p["h"] for p in poles], float)
+    for a, b, n, *_ in P["spans"]:
+        A, B = np.array(poles[a]["at"]), np.array(poles[b]["at"]); u = B - A; l = np.hypot(*u); t = ((spot2 - A) @ u) / l ** 2; off = np.abs((spot2 - A) @ np.array([-u[1], u[0]])) / l; hang = top[a] * (1 - t) + top[b] * t - l * l / 2000 * t * (1 - t)      # as web/src/power.js hangs them
+        big = n > 3 and max(poles[a]["h"], poles[b]["h"]) > 24; wire |= (t > 0) & (t < 1) & (off < (4.5 if big else 2)) & (hang - base - tall < (10 if big else 1.7))
+    for (x, y, h, r, rough), q, rail, post, under in zip(trees, near, track, pole, wire):
         if built(np.array([x, y], float)): continue
+        if post: false += 1; continue
         if rail < 1.7: false += 1; continue
         p = np.array([x, y], float); k = (p - places[pic[q]]) / L["height"]; c = rgb(p + k * h * 0.75 + spot * min(r, 4) * 0.8); c = c[np.isfinite(c[:, 0])]
         if not len(c): continue
         v = np.median(c[c.sum(1) >= np.median(c.sum(1))], 0) ** (1 / 2.2); red, green, blue = 255 * v
+        if under and (rough >= 98 or green < 70): false += 1; continue
         # smooth or not green at all: a roof, a lorry, a wagon
         if (rail < 4 and green <= max(red, blue)) or (h < 13 and ((rough < 12 and green - max(red, blue) < 3 and max(red, green, blue) > 90) or (rough < 25 and green < max(red, blue) and max(red, green, blue) > 110))): false += 1; continue
         out.append([x, y, h, r, *(int(round(q)) for q in (red, green, blue))])
-    json.dump(out, open(f"{OUT}/trees.json", "w"), separators=(",", ":")); return len(out), "trees,", false, "taken for roofs and lorries"
+    json.dump(out, open(f"{OUT}/trees.json", "w"), separators=(",", ":")); return len(out), "trees,", false, "taken for roofs, lorries and pylons"
 
 if __name__ == "__main__":
     z, z0 = town(); country(z, z0); print(*crowns()); print({f: os.path.getsize(f"{OUT}/{f}") for f in os.listdir(OUT) if os.path.isfile(f"{OUT}/{f}")})
