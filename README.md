@@ -76,7 +76,7 @@ The villages Kozlov, Skuhrov and Svinná, which belong to the town but lie apart
 
 ## What was left out
 
-Two statues, Sbratření and Sen, are missing because they are still under copyright; only a plain base stands in their place. Details of private homes and the names of small firms that carry a person's name were left out too. One family house, `rodinnydum`, is here with the consent of its owner, without its number plate and other details.
+Two statues, Sbratření and Sen, are missing because they are still under copyright; only a plain base stands in their place. Details of private homes and the names of small firms that carry a person's name were left out too. One family house, `rodinnydum`, is modelled after photos taken from the street, without its number plate and other details.
 
 The Blender files and the scripts that build the models are not in this repository, except `bake/rodinnydum.mjs`.
 
@@ -102,6 +102,7 @@ To build the town again after a change of the data you need also Python 3.11 or 
 
 ```sh
 python3 -m venv .venv && .venv/bin/pip install -r bake/requirements.txt
+npm run today     # what stands today: storeys, dates and missing houses from the register, heights and roofs from the surface of 2024
 npm run photo     # downloads the aerial photo (about 90 pictures) and measures colours in it
 npm run land      # the ground without the houses, the country around, trees
 npm run bake      # houses and the buildings modelled by hand
@@ -114,7 +115,7 @@ Every change of `main` goes to the web by itself (`.github/workflows/web.yml`).
 
 ## Using the data in another project
 
-Take a tagged version, so that a later change here does not move your town. Paths, origins, the names of nodes and the ids of houses (`w…` and `r…` are OpenStreetMap ways and relations, `b…` buildings of the register and `z…` buildings of ZABAGED) stay the same within a version 0.x; a change of them is written in the notes of the release.
+Take a tagged version, so that a later change here does not move your town. Paths, origins, the names of nodes and the ids of houses (`w…` and `r…` are OpenStreetMap ways and relations, `b…` buildings of the register and `z…` buildings of ZABAGED) stay the same within a version 0.x; a change of them is written in the message of the tag.
 
 ## Opening the models
 
