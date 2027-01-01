@@ -126,7 +126,8 @@ export async function open(scene, progress) {
   // what fails is tried three times, each time later, and then left out: the rest of the town must not wait for it
   const job = (o, f) => { o.busy = true; running++; f().then(() => { o.fails = 0 }, (e) => { console.warn(String(e)); o.fails = (o.fails ?? 0) + 1; o.rest = performance.now() + 2000 * o.fails ** 2 }).finally(() => { o.busy = false; running--; state.dirty = true }) }, idle = (o) => !o.busy && !(o.fails > 2) && !(o.rest > performance.now())
   function update(camera) {
-    eye.copy(camera.position); const up = Math.max(0, eye.y - ground(eye.x, -eye.z)), away = (o) => Math.hypot(Math.max(0, Math.abs(o.x - eye.x) - TILE / 2), Math.max(0, Math.abs(o.y + eye.z) - TILE / 2), up * 0.9)
+    eye.copy(camera.position); const up = Math.max(0, eye.y - ground(eye.x, -eye.z)); scene.fog.near = 1400 + up * 1.4; scene.fog.far = 6500 + up * 2.6      // from high above one sees farther
+    const away = (o) => Math.hypot(Math.max(0, Math.abs(o.x - eye.x) - TILE / 2), Math.max(0, Math.abs(o.y + eye.z) - TILE / 2), up * 0.9)
     for (const b of blocks) {
       b.d = away(b); if (!b.group) continue
       if (b.windows) b.windows.visible = !honest.value && b.d < 620

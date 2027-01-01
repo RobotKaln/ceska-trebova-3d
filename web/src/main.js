@@ -4,9 +4,9 @@ import { open } from './world.js'
 
 const $ = (id) => document.getElementById(id), canvas = $('view'), calm = matchMedia('(prefers-reduced-motion: reduce)').matches, touch = matchMedia('(pointer: coarse)').matches
 /** the places one can fly to: name, [east, north], how far to stand, from which side (degrees, 0 = from the south) */
-const TOUR = [['Staré náměstí', [-5, 5], 190, 20], ['Kostel sv. Jakuba', [-110, 94], 110, -25], ['Rotunda sv. Kateřiny', [179, 304], 90, 30], ['Nádraží', [40, -560], 330, 200], ['Javorka', [-820, -500], 200, 40], ['Gymnázium', [-300, 330], 150, 130], ['Vyskočilova vila', [-388, -136], 75, 160], ['Kaple Panny Marie', [149, -158], 45, 60], ['Krucifix', [487, -551], 45, 20], ['Celé město', [-150, -120], 1500, 15]]
+const TOUR = [['Staré náměstí', [-5, 5], 190, 20], ['Kostel sv. Jakuba', [-110, 94], 110, -25], ['Rotunda sv. Kateřiny', [179, 304], 90, 30], ['Nádraží', [40, -560], 330, 200], ['Javorka', [-820, -500], 200, 40], ['Gymnázium', [-300, 330], 150, 130], ['Vyskočilova vila', [-388, -136], 75, 160], ['Kaple Panny Marie', [149, -158], 45, 60], ['Krucifix', [487, -551], 45, 20], ['Kaple Na Horách', [-2089, -853], 75, -60], ['Modlitebna v Parníku', [-732, 152], 60, 215], ['Lhotka', [-760, 2450], 420, 20], ['Celé město', [-250, 350], 3000, 15]]
 /** names which stay over the town */
-const SIGNS = [['Staré náměstí', -5, 5, 24], ['Kostel sv. Jakuba', -110, 94, 46], ['Rotunda sv. Kateřiny', 179, 304, 20], ['Nádraží', 40, -520, 24], ['Park Javorka', -820, -520, 26], ['Gymnázium', -300, 330, 30], ['Krucifix', 487, -551, 14]]
+const SIGNS = [['Staré náměstí', -5, 5, 24], ['Kostel sv. Jakuba', -110, 94, 46], ['Rotunda sv. Kateřiny', 179, 304, 20], ['Nádraží', 40, -520, 24], ['Park Javorka', -820, -520, 26], ['Gymnázium', -300, 330, 30], ['Krucifix', 487, -551, 14], ['Parník', -560, 1480, 30], ['Lhotka', -735, 2723, 30], ['Kaple Na Horách', -2089, -853, 26]]
 
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(50, 1, 2, 9000), controls = new MapControls(camera, canvas)
@@ -111,7 +111,7 @@ for (const [name, at, far, side] of TOUR) { const b = document.createElement('bu
 
 // ---- names over the town ----
 const signs = SIGNS.map(([name, x, y, h]) => { const el = document.createElement('b'); el.textContent = name; $('labels').append(el); return { el, x, y, h, p: new THREE.Vector3(), w: 0 } }), v = new THREE.Vector3()
-function label() { for (const s of signs) { const far = camera.position.distanceTo(s.p); v.copy(s.p).project(camera); const seen = !walking && v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1 && far < 1900 && far > 60; s.el.hidden = !seen; if (seen) { s.w ||= s.el.offsetWidth; s.el.style.transform = `translate(${Math.round(((v.x + 1) / 2) * innerWidth - s.w / 2)}px, ${Math.round(((1 - v.y) / 2) * innerHeight - 38)}px)` } } }
+function label() { for (const s of signs) { const far = camera.position.distanceTo(s.p); v.copy(s.p).project(camera); const seen = !walking && v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1 && far < 2600 && far > 60; s.el.hidden = !seen; if (seen) { s.w ||= s.el.offsetWidth; s.el.style.transform = `translate(${Math.round(((v.x + 1) / 2) * innerWidth - s.w / 2)}px, ${Math.round(((1 - v.y) / 2) * innerHeight - 38)}px)` } } }
 
 // ---- the address remembers the view ----
 let noted = 0; const note = () => { const p = camera.position, t = walking ? null : controls.target, f = (n) => Math.round(n); history.replaceState(null, '', walking ? `#chuze=${f(me.x)},${f(me.y)},${f((me.yaw * 180) / Math.PI)}` : `#pohled=${[p.x, -p.z, p.y, t.x, -t.z].map(f).join(',')}`) }

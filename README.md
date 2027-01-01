@@ -1,6 +1,6 @@
 # Česká Třebová in 3D
 
-The real Česká Třebová, a railway town in the Czech Republic, in 3D: about 2,500 houses in the middle of the town, its streets, trees and hills, and a viewer in which you can fly over it and walk through it.
+The real Česká Třebová, a railway town in the Czech Republic, in 3D: the whole town with Parník and Lhotka, about 6,000 houses, its streets, trees and hills, and a viewer in which you can fly over it and walk through it.
 
 **Only what is real belongs here.** The houses stand on their real plans with the heights and roofs the survey measured, and the aerial photo of the town lies on the roofs and the ground. Where the data say nothing, the model shows something plain and says that it is a guess. Dungeons, made-up pubs and other things invented for a game do not belong here.
 
@@ -23,7 +23,8 @@ Two games take their town from here: Heroes of Třebová and World of Třebová.
 | `assets/worldmap.json` | Where each zone lies in the town |
 | `map/` | The whole town as data: houses, streets, trees, terrain |
 | `map/looks.json`, `map/lean.json` | The colours of roofs and walls, and how the aerial photo leans |
-| `map/fetch.py`, `map/tif.py` | The script that made the data in `map/` |
+| `map/extent.json`, `map/extent.py` | Which squares of 128 m make up the town, and the script which chose them |
+| `map/fetch.py`, `map/tif.py` | The script that made the data in `map/`; it only adds to them |
 | `previews/` | The pictures on this page |
 
 ### What is measured and what is a guess
@@ -55,7 +56,7 @@ These are the parts modelled by hand. The viewer takes from them only the buildi
 | `krucifix` | The stone crucifix of 1762 | [<img src="previews/krucifix.webp" width="320" alt="krucifix">](previews/krucifix.webp) |
 | `vila` | Vyskočilova vila | [<img src="previews/vila.webp" width="320" alt="vila">](previews/vila.webp) |
 | `javorka` | Javorka park with its water pavilions | [<img src="previews/javorka.webp" width="320" alt="javorka">](previews/javorka.webp) |
-| `nahorach` | The pilgrimage chapel Na Horách and the stations of the cross | The viewer does not reach there yet |
+| `nahorach` | The pilgrimage chapel Na Horách and the stations of the cross | [<img src="previews/nahorach.webp" width="320" alt="nahorach">](previews/nahorach.webp) |
 | `parnik` | Parník, the prayer house by the railway | [<img src="previews/parnik.webp" width="320" alt="parnik">](previews/parnik.webp) |
 | `prazskeho` | Pražského street | [<img src="previews/prazskeho.webp" width="320" alt="prazskeho">](previews/prazskeho.webp) |
 | `nasplave` | Na Splavě | [<img src="previews/nasplave.webp" width="320" alt="nasplave">](previews/nasplave.webp) |
@@ -67,6 +68,8 @@ The prayer house in `parnik` was modelled after the architect's visualisations b
 There are no interiors yet. They will come once they can be made from photos of the real rooms. Do you have some of your own and want to share them? Open an issue.
 
 The models are simplified. Do not use them for surveying, building or navigation.
+
+The villages Kozlov, Skuhrov and Svinná, which belong to the town but lie apart from it, are not here yet; you see them only on the photo of the country around.
 
 ## What was left out
 
@@ -96,7 +99,7 @@ To build the town again after a change of the data you need also Python 3.11 or 
 
 ```sh
 python3 -m venv .venv && .venv/bin/pip install -r bake/requirements.txt
-npm run photo     # downloads the aerial photo (about 35 pictures) and measures colours in it
+npm run photo     # downloads the aerial photo (about 90 pictures) and measures colours in it
 npm run land      # the ground without the houses, the country around, trees
 npm run bake      # houses and the buildings modelled by hand
 npm run check     # must pass before anything is published
@@ -120,7 +123,7 @@ npx @gltf-transform/cli dequantize plain.glb plain.glb
 npx @gltf-transform/cli png plain.glb plain.glb --formats "*"
 ```
 
-`map/fetch.py` downloads the map and terrain again and overwrites the files in `map/`. What it needs is written at its top. A new run takes all names from OpenStreetMap as they are there.
+`map/fetch.py` adds to `map/` what the squares in `map/extent.json` do not have yet; what is there stays as it is, ids included. In new squares it takes a name from OpenStreetMap only where it is the name of a public place.
 
 ## Licence
 
@@ -154,7 +157,7 @@ Does a house look wrong? Open an issue with its address and, if you can, your ow
 
 ## Česky
 
-Skutečná Česká Třebová ve 3D: asi 2 500 domů ve středu města, ulice, stromy i kopce okolo a prohlížeč, ve kterém se dá nad městem létat a chodit po něm.
+Skutečná Česká Třebová ve 3D: celé město i s Parníkem a Lhotkou, asi 6 000 domů, ulice, stromy i kopce okolo a prohlížeč, ve kterém se dá nad městem létat a chodit po něm.
 
 **Patří sem jen to, co je skutečné.** Domy stojí na svých půdorysech, výšky a střechy změřil laser a na střechách i na zemi leží letecká fotka města. Kde data chybí, je vidět jen prostý náznak a tlačítko „Co je skutečné“ ho obarví fialově. Podzemí, vymyšlené hospody a další věci vymyšlené pro hru tu nejsou.
 
