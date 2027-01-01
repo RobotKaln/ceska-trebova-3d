@@ -5,12 +5,14 @@
 Needs cache/photo (photo.py) and map/lean.json (lean.py). Writes map/looks.json: {house: {roof, wall, sure}}, colours as
 #rrggbb by daylight; `wall` is missing where no wall of the house can be seen, `sure` (0…1) says how much of it was;
 `leaves` marks a small building which the photo shows under the crown of a tree (its measured height is the tree).
+Houses which map/looks.json knows stay as they are. What the sun and the shade of these photos do to a wall is measured once
+and kept in map/lean.json as `gain`.
 """
 import json, os
 from functools import lru_cache
 import numpy as np
 from PIL import Image
-from frame import X0, X1, Y0, Y1, TILE
+from frame import SQUARES, TILE
 from lean import outline
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -22,7 +24,7 @@ def rgb(p):
     """colours (linear) of the photo at points of the town; nan outside"""
     out = np.full((len(p), 3), np.nan); ij = np.floor(p / TILE).astype(int)
     for i, j in np.unique(ij, axis=0):
-        if not (X0 <= i * TILE < X1 and Y0 <= j * TILE < Y1): continue
+        if (i, j) not in SQUARES: continue
         m = (ij[:, 0] == i) & (ij[:, 1] == j); q = ((p[m] - np.array([i, j]) * TILE) * 8).astype(int).clip(0, 1023)
         out[m] = (tile(i, j)[1023 - q[:, 1], q[:, 0]] / 255.0) ** 2.2
     return out
@@ -36,14 +38,16 @@ def within(ring, q):
     return inn
 
 def main():
-    houses = json.load(open(f"{ROOT}/map/town.json"))["houses"]; L = json.load(open(f"{ROOT}/map/lean.json"))
+    path = f"{ROOT}/map/looks.json"; old = json.load(open(path)) if os.path.exists(path) else {}; houses = json.load(open(f"{ROOT}/map/town.json"))["houses"]; L = json.load(open(f"{ROOT}/map/lean.json"))
     F, places = L["height"], np.array(L["places"]); mid = np.array([np.mean(h["pts"], 0) for h in houses])
     known = [i for i, h in enumerate(houses) if h["id"] in L["houses"]]
     pic = [L["houses"].get(h["id"]) if h["id"] in L["houses"] else L["houses"][houses[known[int(np.hypot(*(mid[known] - mid[i]).T).argmin())]]["id"]] for i, h in enumerate(houses)]
     lean = (mid - places[pic]) / F
     boxes = [(np.min(h["pts"], 0) - 2, np.max(h["pts"], 0) + 2) for h in houses]; lo, hi = np.array([b[0] for b in boxes]), np.array([b[1] for b in boxes])
     roofs, walls, leaves = {}, [], set()
-    for a, h in enumerate(houses):
+    for a in sorted(range(len(houses)), key=lambda a: tuple(mid[a] // TILE)):
+        h = houses[a]
+        if h["id"] in old: continue
         R = np.array(h["pts"], float); g = (h["base"] + h["top"]) / 2; k = lean[a]
         eave, ridge = (h["roof"][3] - g, h["roof"][4] - g) if h["roof"] else (max(2.2, (h["hm"] or 3) * 0.9), h["h"] or 3)
         s = np.stack(np.meshgrid(np.arange(R[:, 0].min(), R[:, 0].max(), 0.4), np.arange(R[:, 1].min(), R[:, 1].max(), 0.4)), -1).reshape(-1, 2); s = s[within(R, s)]
@@ -74,17 +78,20 @@ def main():
             area = m.sum() * 0.3 * seen[m].mean()
             walls.append((h["id"], sunny, float(face[m].mean()), area, spread, green, v))
     # what the sun does to a wall: walls of the whole town are the same in the light and in the shade
-    good = [w for w in walls if not w[5] and w[4] < 0.45 and w[3] > 6]; A = np.array([w[6] for w in good]); sun = np.array([w[1] for w in good])
-    full = np.percentile(A[sun], 60, 0); gain = {True: np.full(3, 0.62 / light(full)), False: 0.62 * full / light(full) / np.percentile(A[~sun], 60, 0)}
-    print("walls in the sun", sun.sum(), "in the shade", (~sun).sum(), "gains", gain[True].round(2), gain[False].round(2))
+    if "gain" not in L:
+        good = [w for w in walls if not w[5] and w[4] < 0.45 and w[3] > 6]; A = np.array([w[6] for w in good]); sun = np.array([w[1] for w in good])
+        full = np.percentile(A[sun], 60, 0); L["gain"] = {"sun": [0.62 / float(light(full))] * 3, "shade": list(map(float, 0.62 * full / light(full) / np.percentile(A[~sun], 60, 0)))}
+        json.dump(L, open(f"{ROOT}/map/lean.json", "w")); print("walls in the sun", sun.sum(), "in the shade", (~sun).sum(), L["gain"])
+    gain = {True: np.array(L["gain"]["sun"]), False: np.array(L["gain"]["shade"])}
     found = {}
     for id_, sunny, face, area, spread, green, v in walls:
         # the same colour as the roof: it is the roof
         if id_ in roofs and np.abs(np.log(v / np.maximum(roofs[id_], 1e-3)) - np.log(light(v) / light(roofs[id_]))).max() < 0.07 and light(v) > 0.5 * light(roofs[id_]): continue
         if green or spread > 0.5 or light(v) < (0.16 if sunny else 0.05): continue
         w = area * np.exp(-(spread / 0.35) ** 2) * (1 if sunny else 0.5); found.setdefault(id_, []).append((w, np.clip(v * gain[sunny], 0.02, 0.92)))
-    out = {}
+    out = dict(old)
     for h in houses:
+        if h["id"] in old: continue
         o = {}
         if h["id"] in roofs: o["roof"] = code(roofs[h["id"]])
         f = [x for x in found.get(h["id"], []) if x[1][2] < x[1][0] * 1.06 and light(x[1]) > 0.2]      # blue and dark: the street in the shade, not a wall
@@ -93,7 +100,7 @@ def main():
             if w.sum() > 5: o["wall"], o["sure"] = code((np.array([x[1] for x in f]) * w[:, None]).sum(0) / w.sum()), round(sure, 2)
         if h["id"] in leaves: o["leaves"] = 1
         out[h["id"]] = o
-    json.dump(out, open(f"{ROOT}/map/looks.json", "w"), separators=(",", ":"))
-    print(len(out), "houses,", sum("wall" in o for o in out.values()), "with the colour of their walls")
+    json.dump(out, open(path, "w"), separators=(",", ":"))
+    print(len(out), "houses,", len(out) - len(old), "new,", sum("wall" in o for o in out.values()), "with the colour of their walls")
 
 if __name__ == "__main__": main()
