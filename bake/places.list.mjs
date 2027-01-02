@@ -13,7 +13,7 @@ export const HANDMADE = new Set((
 ).split(' '))
 
 /** Only the front of these is modelled, the plain house goes on behind it: the line of the front, its depth, the eaves and the ridge. The last one has a low flat part behind its arcade (map/fronts.json). */
-export const BEHIND = { w62196130: { front: [[-36.4, 33.1], [-27.1, 43.9]], deep: 13, eave: 10.3, ridge: 17.8 }, w62196472: { front: [[-52.3, 13.9], [-44.4, 23.5]], deep: 13.5, eave: 10.4, ridge: 14.5 }, w62195368: { front: [[18.19, -49.61], [1.15, -34.99]], deep: 15.4, eave: 9.05, ridge: 9.05 } }
+export const BEHIND = { w62196130: { front: [[-36.4, 33.1], [-27.1, 43.9]], deep: 13, eave: 10.3, ridge: 17.8 }, w62195368: { front: [[18.19, -49.61], [1.15, -34.99]], deep: 15.4, eave: 9.05, ridge: 9.05 } }
 /** the part of a ring which lies more than `deep` behind the line */
 export function behind(ring, { front: [a, b], deep }) {
   const l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = [-(b[1] - a[1]) / l, (b[0] - a[0]) / l], off = (p) => (p[0] - a[0]) * n[0] + (p[1] - a[1]) * n[1] - deep, out = []
