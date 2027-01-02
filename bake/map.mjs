@@ -6,10 +6,15 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { HANDMADE } from './places.list.mjs'
+import { FRONTS } from './fronts.mjs'
 
 export const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), OUT = path.join(ROOT, 'web/public/town')
 const read = (f) => JSON.parse(fs.readFileSync(path.join(ROOT, f), 'utf8'))
 export const town = read('map/town.json'), trees = read('map/trees.json'), looks = read('map/looks.json'), lean = read('map/lean.json')
+// ---- an arcade is a building of its own in the map: it belongs to the house which stands over it, and the plan of both is one ----
+const joined = new Set([...FRONTS.values()].flatMap(({ house }) => house.join ?? []))
+town.houses = town.houses.filter((h) => !joined.has(h.id))
+for (const h of town.houses) { const f = FRONTS.get(h.id); if (f) { h.pts = f.house.ring.map((p) => f.at(...p)); looks[h.id] = { ...looks[h.id], wall: f.house.wall, sure: 1 } } }
 // ---- the houses which stand, with what is known better than in the map: the surface of the day of the photo, the floors of the register ----
 const surface = read('map/surface.json'), register = read('map/register.json')
 const green = (c) => { if (!c) return false; const [r, g, b] = [1, 3, 5].map((k) => Number.parseInt(c.slice(k, k + 2), 16)); return g >= Math.max(r, b) + 2 }

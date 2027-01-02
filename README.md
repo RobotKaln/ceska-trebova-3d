@@ -28,6 +28,7 @@ Two games take their town from here: Heroes of Třebová and World of Třebová.
 | `map/bridges.json`, `map/bridges.py` | The decks of 24 bridges: their edges, their height and where one can pass under them, measured in the same surface; the script also mends the ground under them in `map/ground.i16` |
 | `map/chimneys.json`, `map/chimneys.py` | Four tall chimneys: place, height, width and colour |
 | `map/power.json`, `map/power.py` | The power lines: 224 poles, 74 pylons, the gantries of the substation, the wires between them, and three masts |
+| `map/fronts.json`, `bake/fronts.mjs` | The fronts of houses measured on photographs, so far the three with an arcade on Staré náměstí: arches, windows, dormers, cornices, chimneys; and the script which draws them |
 | `map/extent.json`, `map/extent.py` | Which squares of 128 m make up the town, and the script which chose them |
 | `map/fetch.py`, `map/tif.py`, `map/raster.py` | The script that made the data in `map/`, which only adds to them, and what the scripts need to read the rasters of ČÚZK |
 | `previews/` | The pictures on this page |
@@ -38,10 +39,11 @@ The viewer has a button *Co je skutečné*, which tints every guess violet.
 
 | | Measured | A guess |
 |---|---|---|
-| Houses | plan, height, the shape of 6,283 roofs | the roof shape of the other 1,180, shown as the simplest one; the height of 482 mostly small buildings which a tree or a neighbour covers, and of the 34 houses finished after the survey, which have a plain grey roof |
+| Houses | plan, height, the shape of 6,282 roofs | the roof shape of the other 1,179, shown as the simplest one; the height of 482 mostly small buildings which a tree or a neighbour covers, and of the 34 houses finished after the survey, which have a plain grey roof |
 | Roofs and ground | the picture: aerial photo, 12.5 cm a pixel | |
-| Walls | the colour of 330 houses, seen where the photo leans | the colour of all the others: one and the same plaster |
+| Walls | the colour of 332 houses, seen where the photo leans or on photographs | the colour of all the others: one and the same plaster |
 | Windows | the number of floors, from the height | their place on the wall; the viewer can hide them |
+| Arcades on Staré náměstí, houses 41, 44 and 45 | arches, pillars, windows, dormers and cornices, on photographs from 2013 and 2018 | the vaults, the wall at the back of the arcade where no photograph shows it, the sides to the yard. Chimneys stand within half a metre of their real place. Shop signs are missing |
 | Roofs on posts | plan, height | where the posts stand |
 | Bridges | the edges and the height of the deck, the picture on it | five small bridges which trees cover; how thick a deck is, its sides, the walls under its ends and the ground below it, which leads straight from one side to the other. Railings and pillars are missing |
 | Chimneys | place, width, colour; the height of three, 58, 50 and 25 m | the height of the fourth, from how far it leans on the photo. Aerials and platforms are missing |
@@ -145,6 +147,7 @@ npx @gltf-transform/cli png plain.glb plain.glb --formats "*"
 | Models in `assets/` and pictures in `previews/` | [CC BY 4.0](LICENSE), © Tomáš Kalina |
 | Data: `map/town.json`, `map/trees.json`, `map/bridges.json`, `assets/world.json`, `assets/<zone>/world.json`, `assets/worldmap.json` | [ODbL 1.0](LICENSE-DATA) |
 | The built town in `web/public/town/` | its data in `.json` files [ODbL 1.0](LICENSE-DATA), its models and pictures [CC BY 4.0](LICENSE) |
+| `map/fronts.json` | [CC BY 4.0](LICENSE) |
 | `map/ground.i16`, `map/ground.json`, `map/looks.json`, `map/lean.json`, `map/register.json`, `map/surface.json`, `map/crowns.json`, `map/chimneys.json` | [CC BY 4.0](LICENSE), from ČÚZK data |
 | Scripts: `map/*.py`, `bake/`, `web/`, `check/` | [MIT](LICENSE-CODE) |
 
@@ -161,7 +164,7 @@ If you change the map data and share the result, share it under the ODbL too.
 - **Buildings missing in OpenStreetMap, storeys and dates:** the register RÚIAN and the map ZABAGED, [ČÚZK](https://www.cuzk.gov.cz/), 2027, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changed: moved to a local frame, joined with the houses of OpenStreetMap.
 - **Aerial photo** in the viewer and in `previews/`: Ortofoto ČR, © [ČÚZK](https://www.cuzk.gov.cz/), 2027, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changed: turned to the local frame, cut into squares, houses and bridges painted out of the ground, laid on the roofs, colours balanced.
 - **Textures:** [Poly Haven](https://polyhaven.com/), CC0. Two were recoloured.
-- **References:** photos on [Wikimedia Commons](https://commons.wikimedia.org/), the [Heritage Catalogue of the National Heritage Institute](https://pamatkovykatalog.cz/), and the architects' photos of the town museum (KIP). None of the photos is included here.
+- **References:** photos on [Wikimedia Commons](https://commons.wikimedia.org/), the [Heritage Catalogue of the National Heritage Institute](https://pamatkovykatalog.cz/), and the architects' photos of the town museum (KIP). The arcades of Staré náměstí were measured on photos by ŠJů (25 May 2013) and Palickap (27 May 2018). None of the photos is included here.
 
 The names of firms and places in the map data come from OpenStreetMap. This project is not connected with them.
 
@@ -181,4 +184,5 @@ Město si odtud berou dvě hry, Heroes of Třebová a World of Třebová.
 - **Co zmizelo:** do verze 0.2 měly modely i lampy postavené odhadem a Nové náměstí podle studie přestavby. Nic z toho v Třebové nestojí, a tak to tu už není.
 - **Co tu chybí:** nová lávka nad nádražím z roku 2026, protože její výšku a šířku neznáme, sochy Sbratření a Sen, protože je ještě chrání autorské právo, a podrobnosti soukromých domů. Chybí také interiéry. Přibudou, až je půjde udělat podle fotek skutečných místností.
 - **Co je odhad:** barva stěn u většiny domů, místo oken na stěně, boky a opěry mostů a druh stromů. Podrobně to říká tabulka [What is measured and what is a guess](#what-is-measured-and-what-is-a-guess).
+- **Podloubí na Starém náměstí:** domy 41, 44 a 45 mají oblouky, okna i vikýře změřené podle fotek z let 2013 a 2018 a dá se jimi projít. Klenby a strany do dvora jsou odhad.
 - **Když něco nesedí:** založte issue s adresou domu a nejlépe s vlastní fotkou.

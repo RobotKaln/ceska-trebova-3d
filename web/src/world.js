@@ -232,7 +232,7 @@ function lay(houses) {
   const edge = (p, x, y) => { let d = Infinity; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) { const ax = p[j], ay = p[j + 1], dx = p[i] - ax, dy = p[i + 1] - ay, t = Math.min(1, Math.max(0, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1))); d = Math.min(d, Math.hypot(ax + dx * t - x, ay + dy * t - y)) } return d }
   return {
     all: houses,
-    /** the house at a place, or one nearer than `m` metres */
-    at(x, y, m = 0, walking = false) { let best = null, far = m; for (const h of cells.get(Math.floor(x / S) * 4096 + Math.floor(y / S)) ?? []) { if ((walking && h.src & 32) || x < h.box[0] - m || x > h.box[2] + m || y < h.box[1] - m || y > h.box[3] + m) continue; if (inside(h.pts, x, y)) return h; const d = edge(h.pts, x, y); if (d < far) { far = d; best = h } } return best },
+    /** the house at a place, or one nearer than `m` metres; who walks can go through an arcade, where only the pillars and the wall behind them stand in the way */
+    at(x, y, m = 0, walking = false) { let best = null, far = m; for (const h of cells.get(Math.floor(x / S) * 4096 + Math.floor(y / S)) ?? []) { if ((walking && h.src & 32) || x < h.box[0] - m || x > h.box[2] + m || y < h.box[1] - m || y > h.box[3] + m) continue; for (const p of (walking && h.solid) || [h.pts]) { if (inside(p, x, y)) return h; const d = edge(p, x, y); if (d < far) { far = d; best = h } } } return best },
   }
 }

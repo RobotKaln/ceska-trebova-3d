@@ -8,6 +8,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
+import { FRONTS } from '../bake/fronts.mjs'
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), at = (f) => path.join(ROOT, f), read = (f) => JSON.parse(fs.readFileSync(at(f), 'utf8')), TOWN = 'web/public/town'
 const faults = [], fault = (s) => faults.push(s), walk = (d) => (fs.existsSync(at(d)) ? fs.readdirSync(at(d), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(`${d}/${e.name}`) : [`${d}/${e.name}`])) : [])
@@ -53,6 +54,18 @@ if (fs.existsSync(at(TOWN))) {
     const late = [...houses.filter((h) => !h.what && (/^[bz]/.test(h.id) || h.src & 16)).map((h) => [h.id, h.pts]), ...lines.yards.map((y) => ['a substation', y.flat()])].map(([id, p]) => { const xs = p.filter((_, i) => !(i % 2)), ys = p.filter((_, i) => i % 2); return [id, p, Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)] })
     for (const [x, y] of read(`${TOWN}/trees.json`)) for (const [id, p, x0, x1, y0, y1] of late) if (x > x0 && x < x1 && y > y0 && y < y1 && inside(p, x, y)) fault(`a tree at ${x}, ${y} grows in ${id}`)
     for (const c of read('map/chimneys.json')) if (!houses.some((h) => h.id === c.id && h.what)) fault(`chimney ${c.id} is not built`)
+    // through every arch of an arcade one can walk, and its pillars and the wall behind it stand in the way
+    const edge = (p, x, y) => { let d = Infinity; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) { const dx = p[i] - p[j], dy = p[i + 1] - p[j + 1], t = Math.min(1, Math.max(0, ((x - p[j]) * dx + (y - p[j + 1]) * dy) / (dx * dx + dy * dy || 1))); d = Math.min(d, Math.hypot(p[j] + dx * t - x, p[j + 1] + dy * t - y)) } return d }
+    for (const [id, { house, at: place }] of FRONTS) {
+      const card = houses.find((h) => h.id === id); if (!card) { fault(`house ${id} of map/fronts.json is not built`); continue } for (const j of house.join ?? []) if (houses.some((h) => h.id === j)) fault(`${j} is built beside ${id}, which it belongs to`)
+      if (house.inside && !card.solid) { fault(`house ${id} has an arcade nobody can enter`); continue } const close = houses.filter((h) => !(h.src & 32) && Math.hypot(h.pts[0] - card.pts[0], h.pts[1] - card.pts[1]) < 120), blocked = (u, v) => { const [x, y] = place(u, v); return close.some((h) => (h.solid ?? [h.pts]).some((p) => inside(p, x, y) || edge(p, x, y) < 0.45)) }
+      for (const w of house.fronts) if (w.arches) {
+        const L = Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1]), T = [(w.b[0] - w.a[0]) / L, (w.b[1] - w.a[1]) / L], on = (s, d) => [w.a[0] + T[0] * s - T[1] * d, w.a[1] + T[1] * s + T[0] * d], ends = [0, ...w.arches.flat(), L]
+        for (const [l, r] of w.arches) for (let d = -0.8; d < house.thick + 0.8; d += 0.2) if (blocked(...on((l + r) / 2, d))) { fault(`house ${id}: the arch at ${w.a} + ${l} m is blocked ${d.toFixed(1)} m in`); break }
+        for (let i = 0; i < ends.length; i += 2) if (ends[i + 1] - ends[i] > 0.1 && !blocked(...on((ends[i] + ends[i + 1]) / 2, house.thick / 2))) fault(`house ${id}: one walks through the pillar at ${w.a} + ${ends[i]} m`)
+      }
+      if (house.inside) { const p = house.inside.solid, n = p.length; if (!p.every((a, i) => blocked((a[0] + p[(i + 1) % n][0]) / 2, (a[1] + p[(i + 1) % n][1]) / 2))) fault(`house ${id}: one walks through the wall behind the arcade`) }
+    }
     for (const h of houses) if (!(h.src & 12) && h.high > 60) fault(`house ${h.id} is ${h.high} m high`)
   }
 }
