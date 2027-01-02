@@ -13,8 +13,10 @@ const SHEET = linear('#3a3638'), GLASS = linear('#3d474f'), GUTTER = linear('#4b
 
 /** The planes of the roof over a rectangle [u0, v0, u1, v1] of the plan, each as [a, b, c] with z = a·u + b·v + c; the lowest of them is the roof.
  * `flat` is a height; `eaves` are the heights at both sides and `ridge` [where, how high] between them, without it one slope; the ridge runs
- * along u, or along v with `along: "v"`; `hips` says how far from each end the ridge begins. */
-function slopes({ box: [u0, v0, u1, v1], flat, eaves, ridge, along, hips = [0, 0] }) {
+ * along u, or along v with `along: "v"`; `hips` says how far from each end the ridge begins;
+ * `also` are more planes as they are, for a slant side or the steep lower part of a mansard roof. */
+function slopes({ also = [], ...cell }) { return [...mainSlopes(cell), ...also] }
+function mainSlopes({ box: [u0, v0, u1, v1], flat, eaves, ridge, along, hips = [0, 0] }) {
   if (flat != null) return [[0, 0, flat]]
   const k = along === 'v' ? 0 : 1, [lo, hi, s0, s1] = k ? [v0, v1, u0, u1] : [u0, u1, v0, v1], plane = (axis, p, zp, q, zq) => { const m = (zq - zp) / (q - p); return axis ? [0, m, zp - m * p] : [m, 0, zp - m * p] }
   if (!ridge) return [plane(k, lo, eaves[0], hi, eaves[1])]
@@ -32,12 +34,18 @@ const facets = (ring, cells) => cells.flatMap((c) => {
   return planes.map((q, i) => planes.reduce((poly, o, j) => (i === j ? poly : cut(poly, (p) => z(q, p) - z(o, p))), over).map((p) => [p[0], p[1], z(q, p)])).filter((f) => f.length > 2 && size(f) > 0.02)
 })
 
+/** the faces of a small roof of its own: up from `ring` at the height `eave` to the point `top`, steeper up to `waist` [how wide, how high, its colour] if it has one; with a `colour` it is not painted from the air */
+const spire = ({ ring, eave, top, waist, colour }) => {
+  const next = (r, i) => r[(i + 1) % r.length], tint = (f, c) => Object.assign(f, c && { colour: linear(c) }), up = waist ? ring.map((p) => [...lerp([top[0], top[1]], p, waist[0]), waist[1]]) : ring.map((p) => [...p, eave])
+  return ring.flatMap((p, i) => [...(waist ? [tint([[...p, eave], [...next(ring, i), eave], next(up, i), up[i]], waist[2] ?? colour)] : []), tint([up[i], next(up, i), top], colour)])
+}
+
 /** every house with its block: id -> { house, block, at(u, v) -> [east, north], way(u, v), top(u, v) } */
 export const FRONTS = new Map()
 for (const block of file.blocks) {
   const l = len(block.from, block.to), U = [(block.to[0] - block.from[0]) / l, (block.to[1] - block.from[1]) / l], at = (u, v) => [block.from[0] + u * U[0] - v * U[1], block.from[1] + u * U[1] + v * U[0]], way = (u, v) => [u * U[0] - v * U[1], u * U[1] + v * U[0]]
   const base = block.cells && facets(block.houses[0].ring, block.cells), flat = (q) => q.flatMap((r) => ShapeUtils.triangulateShape(r.map((p) => new Vector2(p[0], p[1])), []).map((t) => t.map((i) => r[i])))
-  if (base) block.roof = [...base, ...(block.spires ?? []).flatMap(({ ring, eave, top }) => ring.map((p, i) => [[...p, eave], [...ring[(i + 1) % ring.length], eave], top]))]
+  if (base) block.roof = [...base, ...(block.spires ?? []).flatMap(spire)]
   const faces = flat(block.roof), under = base && flat(base)
   /** the height of the roof over a place, the highest of its planes; `low` leaves the spires out */
   const top = (u, v, low) => {
@@ -67,7 +75,7 @@ export function front(id, put, { ground, plain = false }) {
 
   // ---- the roof belongs to the whole block and is drawn with its first house ----
   if (FRONTS.get(id).first) {
-    for (const r of block.roof) for (const t of ShapeUtils.triangulateShape(r.map((p) => new Vector2(p[0], p[1])), [])) put('roof', t.map((i) => P(r[i])), [0, 0, 1])
+    for (const r of block.roof) for (const t of ShapeUtils.triangulateShape(r.map((p) => new Vector2(p[0], p[1])), [])) if (r.colour) draw(t.map((i) => r[i]), [0, 0, 1], r.colour); else put('roof', t.map((i) => P(r[i])), [0, 0, 1])
     if (block.cells) for (const f of block.base) {
       const turn = f.reduce((s, a, i) => { const b = f[(i + 1) % f.length]; return s + a[0] * b[1] - b[0] * a[1] }, 0) > 0 ? 1 : -1
       const edges = f.flatMap((a, i) => { const b = f[(i + 1) % f.length], L = len(a, b), on = L < 0.05 ? [] : h.ring.map((p) => [((b[0] - a[0]) * (p[0] - a[0]) + (b[1] - a[1]) * (p[1] - a[1])) / L / L, Math.abs((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])) / L]).filter(([t, d]) => d < 0.04 && t * L > 0.05 && (1 - t) * L > 0.05).map(([t]) => t).sort((x, y) => x - y), cuts = [0, ...on, 1]; return cuts.slice(1).map((t, k) => [lerp(a, b, cuts[k]), lerp(a, b, t)]) })
@@ -113,7 +121,7 @@ export function front(id, put, { ground, plain = false }) {
     const arcs = (w.arches ?? []).map(([l, r], i) => { const crown = Array.isArray(w.crown) ? w.crown[i] : w.crown, c = (l + r) / 2, a = (r - l) / 2, e = crown - spring; return { l, r, arc: (more = 0) => Array.from({ length: 17 }, (_, k) => { const t = Math.PI * (1 - k / 16); return [c + (a + more) * Math.cos(t), spring + (e + more) * Math.sin(t)] }) } })
 
     // ---- the wall with its openings ----
-    const under = arcs.length ? [[0, spring], ...arcs.flatMap((q) => q.arc()), [L, spring]] : [[0, foot(0)], [L, foot(L)]], n = Math.max(1, Math.ceil(L / 1)), roof = Array.from({ length: n + 1 }, (_, i) => { const s = L * (1 - i / n), p = on(s, 0.02, 0); return [s, (top(p[0], p[1]) ?? h.cornice?.[1] ?? 9) - 0.03] })
+    const under = arcs.length ? [[0, spring], ...arcs.flatMap((q) => q.arc()), [L, spring]] : [[0, w.base ?? foot(0)], [L, w.base ?? foot(L)]], n = Math.max(1, Math.ceil(L / 1)), roof = Array.from({ length: n + 1 }, (_, i) => { const s = L * (1 - i / n), p = on(s, 0.02, 0); return [s, (top(p[0], p[1]) ?? h.cornice?.[1] ?? 9) - 0.03] })
     const panes = (w.windows ?? []).flatMap((g) => g.at.map(([l, r]) => ({ l, r, b: g.z[0], t: g.z[1], g }))), flat = (s, z) => on(s, 0, z)
     const holes = (f) => panes.filter((q) => !q.g.round && f(q)).map((q) => [[q.l, q.b], [q.r, q.b], [q.r, q.t], [q.l, q.t]])
     if (band) { shape([...under, [L, b0], [0, b0]], holes((q) => q.t < b0), flat, out, low, sure); shape([[0, b0], [L, b0], ...roof], holes((q) => q.b > b0), flat, out, wall, sure) } else shape([...under, ...roof], holes(() => true), flat, out, wall, sure)
@@ -208,9 +216,9 @@ export function front(id, put, { ground, plain = false }) {
       const [T, M, L] = axes(w), out = [...M, 0], on = (s, d, z) => [w.a[0] + T[0] * s + M[0] * d, w.a[1] + T[1] * s + M[1] * d, z], plate = (l, r, z0, z1, d, colour, sure = 1) => draw([on(l, d, z0), on(r, d, z0), on(r, d, z1), on(l, d, z1)], out, colour, sure), g = Math.min(here(...w.a), here(...w.b)) - 0.3, split = q.dado?.[1] ?? g
       if (q.dado) plate(0, L, g, split, 0, dark(linear(q.dado[0]), 0.62)); plate(0, L, split, q.vault + 0.1, 0, dark(white, 0.58))
       ;(w.glass ?? []).forEach(([l, r], i) => {
-        const floor = Math.max(here(...on(l, 0, 0).slice(0, 2)), here(...on(r, 0, 0).slice(0, 2))), z0 = floor + 0.12 + (w.sill?.[i] ?? 0), head = w.head ?? 4.15, t = w.head ? head - (r - l) / 2 : 3.32, c = (l + r) / 2, a = (r - l) / 2, e = head - t, n = Math.max(2, Math.round((r - l) / 1.0))
+        const floor = Math.max(here(...on(l, 0, 0).slice(0, 2)), here(...on(r, 0, 0).slice(0, 2))), z0 = floor + 0.12 + (w.sill?.[i] ?? 0), head = w.flat ?? w.head ?? 4.15, t = w.flat ?? (w.head ? head - (r - l) / 2 : 3.32), c = (l + r) / 2, a = (r - l) / 2, e = head - t, n = Math.max(2, Math.round((r - l) / 1.0))
         shape([[l, z0], [r, z0], ...Array.from({ length: 11 }, (_, k) => [c + a * Math.cos((Math.PI * k) / 10), t + e * Math.sin((Math.PI * k) / 10)])], [], (s, z) => on(s, 0.04, z), out, SHOP)
-        if (!w.head) plate(l, r, t, t + 0.16, 0.08, GOLD); for (let k = 0; k <= n; k++) { const s = l + ((r - l) * k) / n; plate(s - 0.035, s + 0.035, z0, t, 0.07, dark(SHOP, 0.4)) }
+        if (!w.head && !w.flat) plate(l, r, t, t + 0.16, 0.08, GOLD); for (let k = 0; k <= n; k++) { const s = l + ((r - l) * k) / n; plate(s - 0.035, s + 0.035, z0, t, 0.07, dark(SHOP, 0.4)) }
       })
     }
   }
