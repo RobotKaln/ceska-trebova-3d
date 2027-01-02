@@ -11,17 +11,41 @@ const file = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, '../map/f
 const linear = (hex) => [1, 3, 5].map((i) => (Number.parseInt(hex.slice(i, i + 2), 16) / 255) ** 2.2), dark = (c, k) => c.map((v) => v * k), lerp = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k), len = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1])
 const SHEET = linear('#3a3638'), GLASS = linear('#3d474f'), GUTTER = linear('#4b4648'), WHITE = linear('#f1f0ec'), SHOP = linear('#1f2327'), GOLD = linear('#a98a4a'), PAVING = linear('#9b8a84')
 
+/** The planes of the roof over a rectangle [u0, v0, u1, v1] of the plan, each as [a, b, c] with z = a·u + b·v + c; the lowest of them is the roof.
+ * `flat` is a height; `eaves` are the heights at both sides and `ridge` [where, how high] between them, without it one slope; the ridge runs
+ * along u, or along v with `along: "v"`; `hips` says how far from each end the ridge begins. */
+function slopes({ box: [u0, v0, u1, v1], flat, eaves, ridge, along, hips = [0, 0] }) {
+  if (flat != null) return [[0, 0, flat]]
+  const k = along === 'v' ? 0 : 1, [lo, hi, s0, s1] = k ? [v0, v1, u0, u1] : [u0, u1, v0, v1], plane = (axis, p, zp, q, zq) => { const m = (zq - zp) / (q - p); return axis ? [0, m, zp - m * p] : [m, 0, zp - m * p] }
+  if (!ridge) return [plane(k, lo, eaves[0], hi, eaves[1])]
+  const [r, z] = ridge, low = Math.min(...eaves), out = []
+  if (r - lo > 0.05) out.push(plane(k, lo, eaves[0], r, z)); if (hi - r > 0.05) out.push(plane(k, hi, eaves[1], r, z))
+  if (hips[0]) out.push(plane(1 - k, s0, low, s0 + hips[0], z)); if (hips[1]) out.push(plane(1 - k, s1, low, s1 - hips[1], z))
+  return out
+}
+/** what is left of a polygon where f(u, v) ≤ 0, f being linear */
+const cut = (poly, f) => poly.flatMap((a, i) => { const b = poly[(i + 1) % poly.length], x = f(a), y = f(b); return [...(x <= 1e-9 ? [a] : []), ...((x > 1e-9 && y < -1e-9) || (x < -1e-9 && y > 1e-9) ? [lerp(a, b, x / (x - y))] : [])] })
+const size = (p) => Math.abs(p.reduce((s, a, i) => { const b = p[(i + 1) % p.length]; return s + a[0] * b[1] - b[0] * a[1] }, 0)) / 2
+/** the faces of a roof over the plan `ring` */
+const facets = (ring, cells) => cells.flatMap((c) => {
+  const [u0, v0, u1, v1] = c.box, over = [(p) => u0 - p[0], (p) => p[0] - u1, (p) => v0 - p[1], (p) => p[1] - v1].reduce(cut, ring), planes = slopes(c), z = (q, p) => q[0] * p[0] + q[1] * p[1] + q[2]
+  return planes.map((q, i) => planes.reduce((poly, o, j) => (i === j ? poly : cut(poly, (p) => z(q, p) - z(o, p))), over).map((p) => [p[0], p[1], z(q, p)])).filter((f) => f.length > 2 && size(f) > 0.02)
+})
+
 /** every house with its block: id -> { house, block, at(u, v) -> [east, north], way(u, v), top(u, v) } */
 export const FRONTS = new Map()
 for (const block of file.blocks) {
   const l = len(block.from, block.to), U = [(block.to[0] - block.from[0]) / l, (block.to[1] - block.from[1]) / l], at = (u, v) => [block.from[0] + u * U[0] - v * U[1], block.from[1] + u * U[1] + v * U[0]], way = (u, v) => [u * U[0] - v * U[1], u * U[1] + v * U[0]]
-  const faces = block.roof.flatMap((r) => ShapeUtils.triangulateShape(r.map((p) => new Vector2(p[0], p[1])), []).map((t) => t.map((i) => r[i])))
-  /** the height of the roof over a place, the highest of its planes */
-  const top = (u, v) => {
-    let z = null
-    for (const [a, b, c] of faces) { const d = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1]); if (Math.abs(d) < 1e-6) continue; const q = ((u - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (v - a[1])) / d, r = ((b[0] - a[0]) * (v - a[1]) - (u - a[0]) * (b[1] - a[1])) / d; if (q > -0.01 && r > -0.01 && q + r < 1.01) z = Math.max(z ?? -Infinity, a[2] + q * (b[2] - a[2]) + r * (c[2] - a[2])) }
+  const base = block.cells && facets(block.houses[0].ring, block.cells), flat = (q) => q.flatMap((r) => ShapeUtils.triangulateShape(r.map((p) => new Vector2(p[0], p[1])), []).map((t) => t.map((i) => r[i])))
+  if (base) block.roof = [...base, ...(block.spires ?? []).flatMap(({ ring, eave, top }) => ring.map((p, i) => [[...p, eave], [...ring[(i + 1) % ring.length], eave], top]))]
+  const faces = flat(block.roof), under = base && flat(base)
+  /** the height of the roof over a place, the highest of its planes; `low` leaves the spires out */
+  const top = (u, v, low) => {
+    let z = null; const e = low ? 1e-6 : 0.01
+    for (const [a, b, c] of low ? under : faces) { const d = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1]); if (Math.abs(d) < 1e-6) continue; const q = ((u - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (v - a[1])) / d, r = ((b[0] - a[0]) * (v - a[1]) - (u - a[0]) * (b[1] - a[1])) / d; if (q > -e && r > -e && q + r < 1 + e) z = Math.max(z ?? -Infinity, a[2] + q * (b[2] - a[2]) + r * (c[2] - a[2])) }
     return z
   }
+  block.base = base
   for (const house of block.houses) FRONTS.set(house.id, { house, block, at, way, top, year: house.year ?? block.year, first: house === block.houses[0] })
 }
 /** the walls one cannot walk through: what stands behind the arcade, and each pillar */
@@ -44,6 +68,19 @@ export function front(id, put, { ground, plain = false }) {
   // ---- the roof belongs to the whole block and is drawn with its first house ----
   if (FRONTS.get(id).first) {
     for (const r of block.roof) for (const t of ShapeUtils.triangulateShape(r.map((p) => new Vector2(p[0], p[1])), [])) put('roof', t.map((i) => P(r[i])), [0, 0, 1])
+    if (block.cells) for (const f of block.base) {
+      const turn = f.reduce((s, a, i) => { const b = f[(i + 1) % f.length]; return s + a[0] * b[1] - b[0] * a[1] }, 0) > 0 ? 1 : -1
+      const edges = f.flatMap((a, i) => { const b = f[(i + 1) % f.length], L = len(a, b), on = L < 0.05 ? [] : h.ring.map((p) => [((b[0] - a[0]) * (p[0] - a[0]) + (b[1] - a[1]) * (p[1] - a[1])) / L / L, Math.abs((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])) / L]).filter(([t, d]) => d < 0.04 && t * L > 0.05 && (1 - t) * L > 0.05).map(([t]) => t).sort((x, y) => x - y), cuts = [0, ...on, 1]; return cuts.slice(1).map((t, k) => [lerp(a, b, cuts[k]), lerp(a, b, t)]) })
+      edges.forEach(([a, b]) => {
+        const L = len(a, b); if (L < 0.05) return
+        const n = [((b[1] - a[1]) / L) * turn, ((a[0] - b[0]) / L) * turn], m = lerp(a, b, 0.5), side = h.ring.findIndex((p, k) => { const q = h.ring[(k + 1) % h.ring.length], l = len(p, q), t = ((q[0] - p[0]) * (m[0] - p[0]) + (q[1] - p[1]) * (m[1] - p[1])) / l; return l > 0.05 && t > 0 && t < l && Math.abs(((q[0] - p[0]) * (m[1] - p[1]) - (q[1] - p[1]) * (m[0] - p[0])) / l) < 0.04 && Math.abs(n[0] * (q[1] - p[1]) - n[1] * (q[0] - p[0])) / l > 0.98 })
+        if (side < 0) { const [x, y] = [a, b].map((p) => { const q = lerp(p, m, 0.02); return top(q[0] + n[0] * 0.04, q[1] + n[1] * 0.04, true) ?? p[2] }); if (Math.max(a[2] - x, b[2] - y) > 0.08 && !(h.fronts.some((w) => { const l = len(w.a, w.b), off = (p) => Math.abs((w.b[0] - w.a[0]) * (p[1] - w.a[1]) - (w.b[1] - w.a[1]) * (p[0] - w.a[0])) / l, at = (p) => ((w.b[0] - w.a[0]) * (p[0] - w.a[0]) + (w.b[1] - w.a[1]) * (p[1] - w.a[1])) / l; return off(a) < 0.06 && off(b) < 0.06 && Math.min(at(a), at(b)) > -0.3 && Math.max(at(a), at(b)) < l + 0.3 }))) draw([[a[0], a[1], Math.min(x, a[2])], [b[0], b[1], Math.min(y, b[2])], b, a], [...n, 0], linear(block.cheek ?? h.wall), 0.5); return }
+        if (plain || !h.plain.some(([p, q]) => p[0] === h.ring[side][0] && p[1] === h.ring[side][1]) || block.party?.includes(side)) return
+        const o = 0.35, dz = (p) => { const t = f.find((q) => Math.abs((q[0] - a[0]) * n[0] + (q[1] - a[1]) * n[1]) > 0.5); if (!t) return 0; const d = (t[0] - a[0]) * n[0] + (t[1] - a[1]) * n[1], along = ((t[0] - a[0]) * (b[0] - a[0]) + (t[1] - a[1]) * (b[1] - a[1])) / (L * L); return ((t[2] - lerp(a, b, along)[2]) / d) * o }, out = (p) => [p[0] + n[0] * o, p[1] + n[1] * o, p[2] + dz(p)], A = out(a), B = out(b), low = (p) => [p[0], p[1], p[2] - 0.14]
+        put('roof', [a, b, B, A].map(P), [0, 0, 1]); draw([low(A), low(B), B, A], [...n, 0], GUTTER); draw([low(A), low(B), low(b), low(a)], [0, 0, -1], dark(GUTTER, 0.6))
+      })
+    }
+    if (!plain) for (const { ring, eave } of block.spires ?? []) { draw(ring.map((p) => [...p, eave - 0.02]), [0, 0, -1], dark(GUTTER, 0.6)); ring.forEach((p, i) => { const q = ring[(i + 1) % ring.length], n = [q[1] - p[1], p[0] - q[0]]; draw([[...p, eave - 0.14], [...q, eave - 0.14], [...q, eave], [...p, eave]], [...n, 0], GUTTER) }) }
     for (const c of block.cheeks ?? []) draw(c, [-1, 0, 0], linear(block.cheek))
     for (const [u, v, a, b, z, colour] of block.chimneys ?? []) {
       const c = linear(colour), stack = (a, b, z0, z1, c) => { for (const [x, y, p, q] of [[-1, 0, 0, 1], [1, 0, 0, 1], [0, -1, 1, 0], [0, 1, 1, 0]]) draw([[-1, z0], [1, z0], [1, z1], [-1, z1]].map(([s, h]) => [u + ((x + s * p) * a) / 2, v + ((y + s * q) * b) / 2, h]), [x, y, 0], c); draw([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, y]) => [u + (x * a) / 2, v + (y * b) / 2, z1]), [0, 0, 1], c) }
@@ -51,34 +88,35 @@ export function front(id, put, { ground, plain = false }) {
     }
   }
   if (plain) {
-    for (const [a, b, colour] of [...h.fronts.map((w) => [w.a, w.b, w.wall]), ...h.plain]) { const [, N] = axes({ a, b }), z = (p) => top(...p) ?? h.cornice[1]; draw([[...a, here(...a) - 0.6], [...b, here(...b) - 0.6], [...b, z(b)], [...a, z(a)]], [...N, 0], linear(colour ?? h.wall)) }
+    for (const [a, b, colour] of [...h.fronts.map((w) => [w.a, w.b, w.wall]), ...h.plain]) { const [, N] = axes({ a, b }), z = (p) => top(...p) ?? h.cornice?.[1] ?? here(...p) + 3; draw([[...a, here(...a) - 0.6], [...b, here(...b) - 0.6], [...b, z(b)], [...a, z(a)]], [...N, 0], linear(colour ?? h.wall)) }
     return
   }
 
   for (const w of h.fronts) facade(w)
-  for (const [a, b, colour] of h.plain) yard(a, b, linear(colour ?? h.wall))
+  for (const [a, b, colour] of h.plain) yard(a, b, linear(colour ?? h.wall), block.party?.includes(h.ring.findIndex((p) => p[0] === a[0] && p[1] === a[1])))
   if (h.inside) arcade(h.inside)
 
   /** a side nobody has photographed: a wall up to the roof with sketched windows */
-  function yard(a, b, colour) {
-    const [T, N, L] = axes({ a, b }), n = Math.max(1, Math.ceil(L / 1.5)), on = (s, z, d = 0) => [a[0] + T[0] * s + N[0] * d, a[1] + T[1] * s + N[1] * d, z], z = (s) => (top(...on(s, 0).slice(0, 2)) ?? top(...on(s, 0, -0.15).slice(0, 2)) ?? h.cornice[1]) - 0.03, foot = Math.min(here(...a), here(...b))
+  function yard(a, b, colour, party) {
+    const [T, N, L] = axes({ a, b }), n = Math.max(1, Math.ceil(L / 1.5)), on = (s, z, d = 0) => [a[0] + T[0] * s + N[0] * d, a[1] + T[1] * s + N[1] * d, z], z = (s) => (top(...on(s, 0).slice(0, 2)) ?? top(...on(s, 0, -0.15).slice(0, 2)) ?? h.cornice?.[1] ?? here(...a) + 3) - 0.03, foot = Math.min(here(...a), here(...b))
     for (let i = 0; i < n; i++) { const s = (L * i) / n, e = (L * (i + 1)) / n; draw([on(s, foot - 0.6), on(e, foot - 0.6), on(e, z(e)), on(s, z(s))], [...N, 0], colour, 0.5) }
-    if (L < 2.4) return
+    if (L < 2.4 || party) return
     const H = Math.min(z(0.1), z(L - 0.1)) - foot, floors = Math.max(1, Math.round(H / 3.3)), count = Math.max(1, Math.floor((L - 1) / 2.7))
     for (let f = 0; f < floors; f++) for (let i = 0; i < count; i++) { const s = 0.5 + ((i + 0.5) * (L - 1)) / count, y = foot + (f * H) / floors + 0.9, q = on(s, 0, 1); if (!inRing(q[0], q[1])) put('window', [on(s - 0.55, y, 0.03), on(s + 0.55, y, 0.03), on(s + 0.55, y + 1.5, 0.03), on(s - 0.55, y + 1.5, 0.03)].map(P), look3([...N, 0])) }
   }
 
   function facade(w) {
     const [T, N, L] = axes(w), sure = w.guess ? 0.5 : 1, on = (s, d, z) => [w.a[0] + T[0] * s - N[0] * d, w.a[1] + T[1] * s - N[1] * d, z], out = [...N, 0], back = [-N[0], -N[1], 0], up = [0, 0, 1], down = [0, 0, -1], along = [...T, 0], against = [-T[0], -T[1], 0]
-    const wall = linear(w.wall ?? h.wall), low = linear(w.low ?? h.low), trim = linear(h.trim), pier = linear(h.pier), spring = w.spring ?? h.spring, [b0, b1] = h.band, deep = h.thick, rim = w.rim ?? h.rim, foot = (s) => here(...on(s, 0, 0).slice(0, 2)) - 0.5
+    const wall = linear(w.wall ?? h.wall), low = linear(w.low ?? h.low), trim = linear(h.trim), pier = linear(h.pier), spring = w.spring ?? h.spring, band = w.band === undefined ? h.band : w.band, eaves = w.cornice === undefined ? h.cornice : w.cornice, [b0, b1] = band ?? [-99, -99], deep = h.thick, rim = w.rim ?? h.rim, foot = (s) => here(...on(s, 0, 0).slice(0, 2)) - 0.5
     /** a box on the wall which stands out of it */
     const slab = (l, r, z0, z1, far, colour, near = 0) => { draw([on(l, -far, z0), on(r, -far, z0), on(r, -far, z1), on(l, -far, z1)], out, colour, sure); draw([on(l, -far, z1), on(r, -far, z1), on(r, near, z1), on(l, near, z1)], up, colour, sure); draw([on(l, -far, z0), on(r, -far, z0), on(r, near, z0), on(l, near, z0)], down, dark(colour, 0.7), sure); for (const [s, e] of [[l, against], [r, along]]) draw([on(s, -far, z0), on(s, near, z0), on(s, near, z1), on(s, -far, z1)], e, colour, sure) }
     const arcs = (w.arches ?? []).map(([l, r], i) => { const crown = Array.isArray(w.crown) ? w.crown[i] : w.crown, c = (l + r) / 2, a = (r - l) / 2, e = crown - spring; return { l, r, arc: (more = 0) => Array.from({ length: 17 }, (_, k) => { const t = Math.PI * (1 - k / 16); return [c + (a + more) * Math.cos(t), spring + (e + more) * Math.sin(t)] }) } })
 
     // ---- the wall with its openings ----
-    const under = arcs.length ? [[0, spring], ...arcs.flatMap((q) => q.arc()), [L, spring]] : [[0, foot(0)], [L, foot(L)]], n = Math.max(1, Math.ceil(L / 1)), roof = Array.from({ length: n + 1 }, (_, i) => { const s = L * (1 - i / n), p = on(s, 0.02, 0); return [s, (top(p[0], p[1]) ?? h.cornice[1]) - 0.03] })
+    const under = arcs.length ? [[0, spring], ...arcs.flatMap((q) => q.arc()), [L, spring]] : [[0, foot(0)], [L, foot(L)]], n = Math.max(1, Math.ceil(L / 1)), roof = Array.from({ length: n + 1 }, (_, i) => { const s = L * (1 - i / n), p = on(s, 0.02, 0); return [s, (top(p[0], p[1]) ?? h.cornice?.[1] ?? 9) - 0.03] })
     const panes = (w.windows ?? []).flatMap((g) => g.at.map(([l, r]) => ({ l, r, b: g.z[0], t: g.z[1], g }))), flat = (s, z) => on(s, 0, z)
-    shape([...under, [L, b0], [0, b0]], [], flat, out, low, sure); shape([[0, b0], [L, b0], ...roof], panes.map((q) => [[q.l, q.b], [q.r, q.b], [q.r, q.t], [q.l, q.t]]), flat, out, wall, sure)
+    const holes = (f) => panes.filter((q) => !q.g.round && f(q)).map((q) => [[q.l, q.b], [q.r, q.b], [q.r, q.t], [q.l, q.t]])
+    if (band) { shape([...under, [L, b0], [0, b0]], holes((q) => q.t < b0), flat, out, low, sure); shape([[0, b0], [L, b0], ...roof], holes((q) => q.b > b0), flat, out, wall, sure) } else shape([...under, ...roof], holes(() => true), flat, out, wall, sure)
     if (arcs.length) {
       const ceiling = (h.inside?.vault ?? 4.8) + 0.15, white = dark(linear(h.inside.wall), 0.62); shape([[0, spring], ...arcs.flatMap((q) => q.arc()), [L, spring], [L, ceiling], [0, ceiling]], [], (s, z) => on(s, deep, z), back, white, sure)
       for (const q of arcs) {
@@ -98,14 +136,23 @@ export function front(id, put, { ground, plain = false }) {
     }
 
     // ---- what stands out of it ----
-    const ears = 0.17, [c0, c1] = h.cornice, line = h.eaves ? linear(h.eaves) : trim
+    const ears = 0.17, [c0, c1] = eaves ?? [99, 99], line = h.eaves ? linear(h.eaves) : trim, plate = (l, r, z0, z1, f, colour) => draw([on(l, -f, z0), on(r, -f, z0), on(r, -f, z1), on(l, -f, z1)], out, colour, sure)
     if (!(w.bare && !w.windows)) {
-      slab(0, L, b0, b1, 0.07, trim); if (!h.eaves) slab(0, L, b1 - 0.07, b1, 0.14, trim)
-      const s = c1 - c0; slab(0, L, c0, c0 + s * 0.35, 0.1, line); slab(0, L, c0 + s * 0.35, c0 + s * 0.7, 0.2, line); slab(0, L, c0 + s * 0.7, c1, 0.34, line); slab(-0.4, L + 0.4, c1, c1 + 0.1, 0.52, GUTTER)
+      if (band) { slab(0, L, b0, b1, 0.07, trim); if (!h.eaves) slab(0, L, b1 - 0.07, b1, 0.14, trim) }
+      const s = c1 - c0; if (eaves) slab(0, L, c0, c0 + s * 0.35, 0.1, line); if (eaves) slab(0, L, c0 + s * 0.35, c0 + s * 0.7, 0.2, line); if (eaves) slab(0, L, c0 + s * 0.7, c1, 0.34, line); if (eaves) slab(-0.4, L + 0.4, c1, c1 + 0.1, 0.52, GUTTER)
     }
     for (const at of w.quoins ? [0, L - w.quoins] : []) for (let z = b1 + 0.04, i = 0; z + 0.27 < c0; z += 0.31, i++) { const a = i % 2 ? w.quoins * 0.62 : w.quoins; slab(at ? L - a : 0, at ? L : a, z, z + 0.25, 0.03, trim) }
+    for (const [l, r, z0, z1, f, colour] of w.plates ?? []) { if (f > 0.05) slab(l, r, z0, z1, f, linear(colour)); else plate(l, r, z0, z1, f, linear(colour)) }
+    for (const [l, r, z0, z1, step, colour, gaps = []] of w.joints ?? []) for (let z = z0; z < z1; z += step) { let s = l; for (const [g0, g1, y0, y1] of [...gaps.filter((g) => z > g[2] - 0.02 && z < g[3] + 0.02), [r, r]]) { if (g0 - s > 0.05) plate(s, g0, z, z + 0.035, 0.012, linear(colour)); s = g1 } }
+    for (const [c, z, q, f, colour] of w.discs ?? []) shape(Array.from({ length: 20 }, (_, i) => [c + q * Math.cos((Math.PI * i) / 10), z + q * Math.sin((Math.PI * i) / 10)]), [], (s, y) => on(s, -f, y), out, linear(colour), sure)
+    for (const [p, f, colour] of w.shapes ?? []) shape(p, [], (s, y) => on(s, -f, y), out, linear(colour), sure)
+    for (const d of w.glass ?? []) { const [l, r] = d.at, [z0, z1] = d.z, n = d.n ?? Math.max(1, Math.round((r - l) / 1.1)), frame = linear(d.frame ?? '#2b2f33'), e = 0.07; plate(l, r, z0, z1, 0.02, frame); for (let i = 0; i < n; i++) for (const [y0, y1] of d.split ? [[z0, d.split], [d.split, z1]] : [[z0, z1]]) plate(l + ((r - l) * i) / n + e, l + ((r - l) * (i + 1)) / n - e, y0 + e, y1 - e, 0.035, d.door ? linear(d.door) : GLASS) }
+    for (const g of w.gables ?? []) { const c = linear(g.wall ?? w.wall ?? h.wall), deep = g.thick ?? 0.4, q = g.shape; shape(q, [], (s, z) => on(s, -0.02, z), out, c, sure); shape(q, [], (s, z) => on(s, deep, z), back, c, sure); q.forEach((a, i) => { const b = q[(i + 1) % q.length]; if (a[1] === b[1] && i === q.length - 1) return; const m = [b[1] - a[1], a[0] - b[0]]; draw([on(a[0], -0.08, a[1]), on(b[0], -0.08, b[1]), on(b[0], deep + 0.06, b[1]), on(a[0], deep + 0.06, a[1])], [T[0] * m[0], T[1] * m[0], m[1]], g.trim ? linear(g.trim) : trim, sure) }) }
     for (const { l, r, b, t, g } of panes) {
-      pane(l, r, b, t, 0.16, on, out, g.bars, WHITE, wall)
+      const frame = g.frame ? linear(g.frame) : WHITE, edge = g.trim ? linear(g.trim) : trim
+      if (g.round) { const c = (l + r) / 2, a = (r - l) / 2, head = (k) => [[c - a - k, b], [c + a + k, b], ...Array.from({ length: 11 }, (_, i) => { const q = (Math.PI * i) / 10; return [c + (a + k) * Math.cos(q), t - a + (a + k) * Math.sin(q)] })], lay = (k, f, colour) => shape(head(k), [], (s, z) => on(s, -f, z), out, colour, sure); if (!g.bare) lay(0.16, 0.02, edge); lay(0, 0.03, frame); lay(-0.07, 0.04, GLASS); plate(c - 0.03, c + 0.03, b, t - 0.05, 0.05, frame); for (let z = b + 0.9; z < t - a; z += 0.9) plate(l, r, z - 0.025, z + 0.025, 0.05, frame); continue }
+      pane(l, r, b, t, g.deep ?? 0.16, on, out, g.n ? g : g.bars, frame, wall); if (g.bare) { slab(l - 0.05, r + 0.05, b - 0.05, b, 0.07, GUTTER); continue }
+      if (g.edge) { slab(l - g.edge, l, b, t, 0.03, edge); slab(r, r + g.edge, b, t, 0.03, edge); slab(l - g.edge, r + g.edge, t, t + g.edge, 0.03, edge); slab(l - g.edge, r + g.edge, b - 0.14, b, 0.08, edge); if (g.over) slab(l - g.edge - 0.08, r + g.edge + 0.08, ...g.over, 0.16, edge); continue }
       const e = g.flat ? 0.15 : ears
       slab(l - e, l, b, t, 0.03, trim); slab(r, r + e, b, t, 0.03, trim); slab(l - e, r + e, t, t + e, 0.03, trim)
       if (g.flat) { slab(l - e, r + e, b - g.flat, b, 0.03, trim); slab(l - 0.04, r + 0.04, b - 0.05, b, 0.09, linear('#8d7f5c')); continue }
@@ -122,7 +169,7 @@ export function front(id, put, { ground, plain = false }) {
     draw([on(l, 0, b), on(l, 0, t), on(l, deep, t), on(l, deep, b)], T, dark(side, 0.8)); draw([on(r, 0, b), on(r, 0, t), on(r, deep, t), on(r, deep, b)], T.map((v) => -v), dark(side, 0.8)); draw([on(l, 0, t), on(r, 0, t), on(r, deep, t), on(l, deep, t)], [0, 0, -1], dark(side, 0.6)); draw([on(l, 0, b), on(r, 0, b), on(r, deep, b), on(l, deep, b)], [0, 0, 1], side)
     draw([on(l, deep, b), on(r, deep, b), on(r, deep, t), on(l, deep, t)], out, [dark(GLASS, 0.8), dark(GLASS, 0.8), dark(GLASS, 1.3), dark(GLASS, 1.3)])
     const bar = (a, e, z0, z1) => draw([on(a, deep - 0.03, z0), on(e, deep - 0.03, z0), on(e, deep - 0.03, z1), on(a, deep - 0.03, z1)], out, frame), c = (l + r) / 2, f = 0.07
-    bar(l, l + f, b, t); bar(r - f, r, b, t); bar(l + f, r - f, b, b + f); bar(l + f, r - f, t - f, t); bar(c - 0.05, c + 0.05, b + f, t - f); if (bars === 'T') { const z = b + (t - b) * 0.68; bar(l + f, r - f, z - 0.05, z + 0.05) }
+    bar(l, l + f, b, t); bar(r - f, r, b, t); bar(l + f, r - f, b, b + f); bar(l + f, r - f, t - f, t); if (bars?.n) { for (let i = 1; i < bars.n; i++) { const s = l + ((r - l) * i) / bars.n, k = bars.wide && i % bars.wide ? 0.02 : 0.045; bar(s - k, s + k, b + f, t - f) } for (const q of bars.rows ?? []) { const z = b + (t - b) * q; bar(l + f, r - f, z - 0.035, z + 0.035) } return o } bar(c - 0.05, c + 0.05, b + f, t - f); if (bars === 'T') { const z = b + (t - b) * 0.68; bar(l + f, r - f, z - 0.05, z + 0.05) }
     return o
   }
 

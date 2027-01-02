@@ -29,7 +29,7 @@ town.houses.forEach((h, n) => {
   const a = address.get(n); if (a) { card.no = [...new Set(a.map((q) => q[0]))].join(', '); card.street = [...new Set(a.map((q) => q[1]).filter(Boolean))].join(', ') }
   // the register often says one storey where there are more: what the height rules out is left out
   const levels = +h.tags['building:levels']; if (levels && !(h.h > levels * 3.7 + 6.5)) card.levels = levels; if (h.tags.start_date) card.since = since(h.tags.start_date); if (h.h) card.high = round(h.h, 10)
-  card.src = (h.roof ? 1 : 0) | (look.wall ? 2 : 0) | (byHand || BEHIND[h.id] || FRONTS.has(h.id) ? 4 : 0) | (h.guessed ? 8 : 0) | (h.unseen ? 16 : 0) | (h.tags.building === 'roof' ? 32 : 0); const walls = solid(h.id); if (walls) { card.solid = walls.map((r) => r.flat().map((v) => round(v))); card.seen = FRONTS.get(h.id).year } cards.push(card)
+  card.src = (h.roof ? 1 : 0) | (look.wall ? 2 : 0) | (byHand || BEHIND[h.id] || FRONTS.has(h.id) ? 4 : 0) | (h.guessed ? 8 : 0) | (h.unseen ? 16 : 0) | (h.tags.building === 'roof' ? 32 : 0); const walls = solid(h.id); if (walls) card.solid = walls.map((r) => r.flat().map((v) => round(v))); if (FRONTS.has(h.id)) card.seen = FRONTS.get(h.id).year; cards.push(card)
 })
 for (const c of chimneys) cards.push({ id: c.id, what: 'Komín', how: c.how, wide: c.pipes ? undefined : c.wide, pts: plan(c).flat().map((v) => round(v, 10)), base: round(c.base, 10), high: c.h, src: 0 })
 /** the register sorts older houses into periods and writes the last day of the period, which is not a year of building */
